@@ -52,8 +52,6 @@ public class ProfilesTest {
         movementFreshState();
         specialModes();
         faults();
-        lastUsed();
-        lastUsedBelongsToItsDriver();
         seatChange();
         changesAnySetting();
         ambientMigration();
@@ -199,56 +197,35 @@ public class ProfilesTest {
         check(st.change(id, x -> asked[0] = true) == null && !asked[0] && st.get(id) == null && st.count() == 1, "change: a deleted driver stays deleted, and the caller is told");
     }
 
-    /** Whoever read a Profile earlier and writes later (the editor, the change prompt, the recorder) must keep what was saved in between. */
+    /** Whoever read a Profile earlier and writes later (the editor, the change prompt) must keep what was saved in between. */
     static void writersHoldingOldCopies() throws Exception {
         ProfileStore s = store();
         Profile made = s.create("P", null);
         Profile.Entry c = made.entry(Setting.CLIMATE.key);
-        c.ticked = true; c.lastUsed = true; c.config = m("driverTemp", 22);
+        c.ticked = true; c.config = m("driverTemp", 22);
         tick(made, Setting.ADAS_LANE, m("mode", "off"));
         s.save(made);
         CarState idle = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, null);
 
-        Profile editor = s.get(made.id), prompt = s.get(made.id);   // read before the driver turned the climate down
-        LastUsedRecorder r = new LastUsedRecorder();
-        r.onChange(Setting.CLIMATE, m("driverTemp", 18), true, 1000, idle, s.get(made.id));
-        r.flush(10_000, s);
-
-        Profile after = s.change(editor.id, x -> x.entry(Setting.CLIMATE.key).lastUsed = false);   // the editor: one switch
+        Profile editor = s.get(made.id), prompt = s.get(made.id);   // both read before the climate was saved at 19
+        s.change(made.id, x -> x.entry(Setting.CLIMATE.key).config = m("driverTemp", 19));
+        Profile after = s.change(editor.id, x -> x.name = "Renamed");   // the editor: one change
         editor.takeOn(after);
-        check(!editor.entry("cabin.climate").lastUsed && Integer.valueOf(18).equals(editor.entry("cabin.climate").config.get("driverTemp")),
-                "old copy: switching to Fixed settings starts from the values recorded meanwhile");
+        check("Renamed".equals(editor.name) && Integer.valueOf(19).equals(editor.entry("cabin.climate").config.get("driverTemp")),
+                "old copy: an editor change keeps the values saved meanwhile");
 
-        s.change(made.id, x -> { x.entry(Setting.CLIMATE.key).lastUsed = true; x.entry(Setting.CLIMATE.key).config = m("driverTemp", 19); });
         ChangeDetector d = new ChangeDetector();
         ChangeDetector.Prompt pr = d.check(prompt, idle, false, reading(Setting.ADAS_LANE, m("mode", "assist")));
         d.accept(prompt, pr, java.util.EnumSet.of(Setting.ADAS_LANE), s);
         Profile now = s.get(made.id);
         check("assist".equals(now.settings.get("adas.lane").config.get("mode")) && Integer.valueOf(19).equals(now.settings.get("cabin.climate").config.get("driverTemp")),
-                "old copy: Save on the change prompt writes the chosen setting and keeps the recorded values");
+                "old copy: Save on the change prompt writes the chosen setting and keeps the other values");
         s.change(made.id, x -> x.entry(Setting.CLIMATE.key).config = m("driverTemp", 20));
         d.disable(prompt, s);
         now = s.get(made.id);
         check(!now.offerSaveChanges && Integer.valueOf(20).equals(now.settings.get("cabin.climate").config.get("driverTemp")), "old copy: Never ask turns only that off");
-
-        Profile recording = s.get(made.id);
-        r.onChange(Setting.CLIMATE, m("driverTemp", 24), true, 20_000, idle, recording);
-        s.change(made.id, x -> x.name = "Renamed");
-        r.flush(30_000, s);
-        now = s.get(made.id);
-        check("Renamed".equals(now.name) && Integer.valueOf(24).equals(now.settings.get("cabin.climate").config.get("driverTemp")), "old copy: the recorder writes its values and nothing else");
-
-        s.change(made.id, x -> x.entry(Setting.CLIMATE.key).lastUsed = false);
-        r.onChange(Setting.CLIMATE, m("driverTemp", 26), true, 40_000, idle, recording);   // still thinks it is "last used"
-        check(r.flush(50_000, s).isEmpty() && Integer.valueOf(24).equals(s.get(made.id).settings.get("cabin.climate").config.get("driverTemp")),
-                "old copy: nothing is recorded into a setting switched to Fixed meanwhile");
-
-        Profile framed = s.get(made.id);
-        framed.photo = "p.jpg"; framed.photoCx = 0.25f; framed.photoCy = 0.75f; framed.photoZoom = 2f; framed.name = "Not this";
-        s.change(made.id, x -> x.takePhotoOf(framed));
-        now = s.get(made.id);
-        check("p.jpg".equals(now.photo) && now.photoCx == 0.25f && now.photoCy == 0.75f && now.photoZoom == 2f && "Renamed".equals(now.name), "old copy: a new photo brings only the photo and its framing");
     }
+
 
     static void migration() throws Exception {
         ProfileStore s = store();
@@ -514,57 +491,6 @@ public class ProfilesTest {
         check(threw, "unknown events are rejected");
     }
 
-    static void lastUsed() throws Exception {
-        ProfileStore s = store();
-        Profile p = s.create("P", null);
-        Profile.Entry e = p.entry(Setting.CLIMATE.key);
-        e.ticked = true; e.lastUsed = true; e.config = m("driverTemp", 22);
-        s.save(p);
-        LastUsedRecorder r = new LastUsedRecorder();
-        CarState idle = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, null);
-        r.onChange(Setting.CLIMATE, m("driverTemp", 18), true, 1000, idle, p);
-        check(r.flush(2000, s).isEmpty(), "last used: not saved inside the debounce window");
-        check(r.flush(4500, s).contains(Setting.CLIMATE) && Integer.valueOf(18).equals(s.get(p.id).settings.get("cabin.climate").config.get("driverTemp")),
-                "last used: saved after the debounce");
-        r.onChange(Setting.CLIMATE, m("driverTemp", 30), false, 5000, idle, p);
-        check(!r.hasPending(), "last used: the app's own writes are not recorded");
-        CarState camp = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, SpecialMode.CAMPING);
-        r.onChange(Setting.CLIMATE, m("driverTemp", 28), true, 6000, camp, p);
-        check(!r.hasPending(), "last used: nothing recorded while camping");
-        r.onChange(Setting.CLIMATE, m("driverTemp", 28), true, 7000, idle, p);
-        r.onModeStart();
-        check(r.flush(20_000, s).isEmpty() && Integer.valueOf(18).equals(s.get(p.id).settings.get("cabin.climate").config.get("driverTemp")),
-                "last used: values from just before a mode starts are dropped, earlier ones kept");
-        e.lastUsed = false;
-        r.onChange(Setting.CLIMATE, m("driverTemp", 25), true, 30_000, idle, p);
-        check(!r.hasPending(), "last used: fixed-mode entries are not touched");
-    }
-
-    /** A value waiting out its debounce belongs to the driver who was loaded when it was made, whoever is loaded when it is saved. */
-    static void lastUsedBelongsToItsDriver() throws Exception {
-        ProfileStore s = store();
-        Profile alex = s.create("Alex", null), sam = s.create("Sam", null);
-        for (Profile p : new Profile[]{alex, sam}) {
-            Profile.Entry e = p.entry(Setting.CLIMATE.key);
-            e.ticked = true; e.lastUsed = true; e.config = m("driverTemp", 22);
-            s.save(p);
-        }
-        CarState idle = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, null);
-        LastUsedRecorder r = new LastUsedRecorder();
-
-        // Alex turns it down; Sam is loaded and turns it up before Alex's value has been saved
-        r.onChange(Setting.CLIMATE, m("driverTemp", 18), true, 1000, idle, s.get(alex.id));
-        r.onChange(Setting.CLIMATE, m("driverTemp", 26), true, 2000, idle, s.get(sam.id));
-        check(r.flush(4500, s).size() == 1 && temp(s, alex.id) == 18 && temp(s, sam.id) == 22, "last used: Alex's value goes to Alex, and Sam's is still waiting");
-        check(r.hasPending() && r.flush(5500, s).size() == 1 && temp(s, sam.id) == 26 && temp(s, alex.id) == 18 && !r.hasPending(), "last used: then Sam's goes to Sam");
-
-        // a driver deleted while a value waits: it is dropped, they stay deleted, and the other's is saved
-        r.onChange(Setting.CLIMATE, m("driverTemp", 19), true, 10_000, idle, s.get(alex.id));
-        r.onChange(Setting.CLIMATE, m("driverTemp", 27), true, 10_000, idle, s.get(sam.id));
-        s.delete(alex.id);
-        check(r.flush(20_000, s).size() == 1 && temp(s, sam.id) == 27 && s.get(alex.id) == null && !r.hasPending(), "last used: a deleted driver's value is dropped");
-    }
-
     static int temp(ProfileStore s, String id) throws Exception {
         return ((Number) s.get(id).settings.get(Setting.CLIMATE.key).config.get("driverTemp")).intValue();
     }
@@ -622,14 +548,13 @@ public class ProfilesTest {
         tick(p, Setting.ADAS_AEB, m("on", Boolean.TRUE));
         tick(p, Setting.DRIVE_MODE, m("mode", "eco"));
         tick(p, Setting.CLIMATE, m("temp", 21));
-        p.entry(Setting.CLIMATE.key).lastUsed = true;   // saves itself: never asked about
         s.save(p);
         CarState parked = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, null);
         ChangeDetector d = new ChangeDetector();
         // while driving the driver turned lane assist back on, and switched AEB off; drive mode and DMS untouched; climate moved
         Map<Setting, Map<String, Object>> now = reading(
                 Setting.ADAS_LANE, m("mode", "assist"), Setting.ADAS_DMS, m("on", Boolean.FALSE),
-                Setting.ADAS_AEB, m("on", Boolean.FALSE), Setting.DRIVE_MODE, m("mode", "eco"), Setting.CLIMATE, m("temp", 25));
+                Setting.ADAS_AEB, m("on", Boolean.FALSE), Setting.DRIVE_MODE, m("mode", "eco"), Setting.CLIMATE, m("temp", 21));
         ChangeDetector.Prompt pr = d.check(p, parked, false, now);
         check(pr != null && pr.changes.size() == 2, "any setting: only the two real changes are listed (lane assist and AEB)");
         ChangeDetector.Change lane = pr.changes.get(0), aeb = pr.changes.get(1);

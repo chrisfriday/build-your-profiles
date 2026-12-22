@@ -22,7 +22,6 @@ public class ChangePromptTest {
         p.offerSaveChanges = true;
         for (Setting s : new Setting[] {Setting.DRIVE_MODE, Setting.ADAS_LANE, Setting.ADAS_AEB}) {
             p.entry(s.key).ticked = true;
-            p.entry(s.key).lastUsed = false;
         }
         p.entry(Setting.DRIVE_MODE.key).config = m("mode", "eco");
         p.entry(Setting.ADAS_LANE.key).config = m("mode", "off");

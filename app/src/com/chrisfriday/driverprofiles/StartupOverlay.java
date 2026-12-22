@@ -171,17 +171,32 @@ final class StartupOverlay {
         return x;
     }
 
+    private boolean tapped;
+
+    /**
+     * A tap on a driver. The card answers at once and the load runs on its own thread: a Load is a run of calls to the car (a read and a write for each
+     * ticked setting) and a car that has only just come on can be slow to answer, or not answer for a while. Run on the main thread, that left the card
+     * frozen with the tap seemingly ignored until the car answered. The log says when the tap came and how long the Load took, to read after a freeze.
+     */
     private void choose(Profile p) {
-        if (closing) return;
-        try { Cars.loadProfile(c, p.id, true); }   // a deliberate tap may move the seat (spec 8.2); no "Loaded / Undo" bubble, to keep the screen clear
-        catch (IOException e) { Log.w(Cars.TAG, "start-up overlay: load: " + e); }
+        if (closing || tapped) return;
+        tapped = true;
+        StartupLog.write(c, "start-up: picker tap, loading");
         remove("chosen", true);
+        final String id = p.id;
+        new Thread(() -> {
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            try { Cars.loadProfile(c, id, true); }   // a deliberate tap may move the seat (spec 8.2); no "Loaded / Undo" bubble, to keep the screen clear
+            catch (IOException | RuntimeException e) { Log.w(Cars.TAG, "start-up overlay: load: " + e); StartupLog.write(c, "start-up: picker load failed: " + e); }
+            StartupLog.write(c, "start-up: picker load took " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");
+        }, "driverprofiles-picker-load").start();
     }
 
     private void guest() {
-        if (closing) return;
-        Cars.loadNobody(c);
+        if (closing || tapped) return;
+        tapped = true;
         remove("guest", true);
+        new Thread(() -> Cars.loadNobody(c), "driverprofiles-picker-load").start();
     }
 
     private void remove(String why, boolean fade) {
@@ -190,6 +205,7 @@ final class StartupOverlay {
         car.removeCarListener(listener);
         if (current == this) current = null;
         DriverState.startupPickerDismissed(why);
+        StartupLog.write(c, "start-up: picker removed (" + why + ")");
         final View v = view;
         view = null;
         if (v == null) return;

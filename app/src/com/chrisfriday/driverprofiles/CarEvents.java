@@ -32,6 +32,9 @@ final class CarEvents {
         if (prev.lock == 2 && cur.lock == 1) for (CarListener l : out) l.onUnlock("unknown", null);
     }
 
+    /** The reading of the driver's door is a real answer, open or closed. */
+    static boolean doorAnswered(CarReading r, boolean driverRight) { return r != null && (driverRight ? r.doorRF : r.doorLF) != -1; }
+
     /** The adapter's raw door state to CarReading's: raw 2 = open, 1 = closed, 0 = unknown (BodyworkManagerImpl.getDoorState maps 1 -> closed, 2 -> open, 0 -> -1). */
     static int doorFromRaw(int raw) { return raw == 2 ? 1 : raw == 1 ? 0 : -1; }
 
@@ -43,15 +46,20 @@ final class CarEvents {
      *  - no reading, or one older than MAX_READING_AGE_MS: not parked (gear N, rolling), so no seat or mirror movement is allowed;
      *  - unknown gear: not parked; unknown speed counts as still only when the gear says P;
      *  - unknown power: ON (the car answered, so it is awake), as before;
-     *  - unknown door: closed (the reading may not exist on this car; blocking movement for ever would be worse).
+     *  - unknown door: closed on a car that has never answered it (the reading may not exist there, and blocking movement for ever would be worse),
+     *    open on a car that has (the read failed just now, and an unknown answer is never the safe one).
      */
-    static CarState stateOf(CarReading r, long now, boolean driverRight) {
+    static CarState stateOf(CarReading r, long now, boolean driverRight) { return stateOf(r, now, driverRight, false); }
+
+    /** @param doorAnswered this car has given a real door answer (open or closed) at some time, so an unknown one now means the read failed */
+    static CarState stateOf(CarReading r, long now, boolean driverRight, boolean doorAnswered) {
         if (r == null || now - r.wall > MAX_READING_AGE_MS || now < r.wall - 5_000)
             return new CarState(CarState.Gear.N, 1, CarState.Power.OFF, false, false, null);
         boolean parked = r.gear == CarReading.GEAR_P && !(r.speed == r.speed && r.speed >= 1);
         int kph = r.speed != r.speed ? 0 : Math.round(r.speed);
         CarState.Power power = r.power == 1 ? CarState.Power.OFF : r.power == 2 ? CarState.Power.ACC : CarState.Power.ON;
-        boolean door = (driverRight ? r.doorRF : r.doorLF) == 1;
+        int d = driverRight ? r.doorRF : r.doorLF;
+        boolean door = d == 1 || (d == -1 && doorAnswered);
         return new CarState(parked ? CarState.Gear.P : CarState.Gear.D, parked ? 0 : Math.max(kph, 1), power, door, false, null);
     }
 

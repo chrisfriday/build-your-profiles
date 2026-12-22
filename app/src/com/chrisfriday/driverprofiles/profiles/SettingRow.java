@@ -17,10 +17,10 @@ public final class SettingRow {
 
     /**
      * The one field that is the Setting's whole control and sits in its row, so no editor opens: a single choice (Off / Alert / Assist, a short list)
-     * or a lone On / Off. Null for anything else, including a "last used" Setting, one saved read-only, and the ones with their own editor.
+     * or a lone On / Off. Null for anything else, including one saved read-only, and the ones with their own editor.
      */
     public static Setting.Field inlineField(Setting s) {
-        if (s.lastUsedCapable || s.readOnlySaved || s == Setting.AMBIENT || s == Setting.HUD || s == Setting.SUNSHADE) return null;
+        if (s.readOnlySaved || s == Setting.AMBIENT || s == Setting.HUD || s == Setting.SUNSHADE) return null;
         if (s.fields.length != 1) return null;
         Setting.Field f = s.fields[0];
         boolean ok = f.kind == Setting.Field.Kind.CHOICE || (f.kind == Setting.Field.Kind.SWITCH && f.key.equals("on"));
@@ -29,7 +29,7 @@ public final class SettingRow {
 
     /** For a Setting with more controls below its row: its On / Off, which still sits in the row. Null when it has none or needs the full editor first. */
     public static Setting.Field onField(Setting s) {
-        if (s.lastUsedCapable || s.readOnlySaved) return null;
+        if (s.readOnlySaved) return null;
         Setting.Field f = s.field("on");
         return f != null && f.kind == Setting.Field.Kind.SWITCH ? f : null;
     }
@@ -43,7 +43,7 @@ public final class SettingRow {
         for (Setting.Field f : s.fields) {
             if (onInRow && f.key.equals("on")) continue;
             if (carFields != null && !carFields.contains(f.key)) continue;
-            out.add(f);
+            if (s == Setting.CLIMATE && f.key.equals("sync")) out.add(0, f); else out.add(f);   // Dual sits above the temperatures
         }
         return out;
     }
@@ -61,8 +61,18 @@ public final class SettingRow {
     /** A field the editor leaves out for now: the HUD's Minimum and Maximum belong to Automatic brightness and show only while it is on. */
     public static boolean hidden(Setting s, Profile.Entry e, String field) {
         if (e != null && !field.equals("on") && s.field("on") != null && Boolean.FALSE.equals(e.config.get("on"))) return true;   // switched off: nothing else to set
+        if (s == Setting.CLIMATE && field.equals("passengerTemp")) return !dualOn(e);   // one temperature for the whole cabin: nothing separate to set
         return s == Setting.HUD && HudAutoBrightness.isLimit(field) && !HudAutoBrightness.on(e);
     }
+
+    /** The climate switch the driver reads as Dual is stored as "sync", the other way round: Dual on is sync false. A profile that never stored it is synced. */
+    public static boolean dualOn(Profile.Entry e) { return e != null && Boolean.FALSE.equals(e.config.get("sync")); }
+
+    /** The switch whose stored value is the opposite of what the driver reads. */
+    public static boolean inverted(Setting s, String field) { return s == Setting.CLIMATE && field.equals("sync"); }
+
+    /** A field that folds in and out under the one above it: the HUD's limits, and the passenger's temperature under Dual. */
+    public static boolean folds(Setting s, String field) { return indented(s, field) || (s == Setting.CLIMATE && field.equals("passengerTemp")); }
 
     /** A field drawn under the one it belongs to, set in from the left so the two read as a group. */
     public static boolean indented(Setting s, String field) { return s == Setting.HUD && HudAutoBrightness.isLimit(field); }

@@ -27,6 +27,7 @@ public final class FakeCarBackend implements CarBackend {
     private CarState.Gear gear = CarState.Gear.P;
     private int speed = 0;
     private CarState.Power power = CarState.Power.OFF;
+    private Integer outsideC;   // the pretend outside temperature; null = no reading
     private boolean door = false;
     private boolean manual = false;
     private SpecialMode mode = null;
@@ -61,6 +62,7 @@ public final class FakeCarBackend implements CarBackend {
         writeLog.clear();
         gear = CarState.Gear.P;
         speed = 0;
+        outsideC = null;
         power = CarState.Power.OFF;
         door = false;
         manual = false;
@@ -200,6 +202,7 @@ public final class FakeCarBackend implements CarBackend {
         switch (event) {
             case "reset": reset(); return "reset";
             case "power": return setPower(CarState.Power.valueOf(need(v, "value").toUpperCase()));
+            case "outside": outsideC = "none".equals(v) ? null : Integer.valueOf(need(v, "value")); return "outside " + outsideC;
             case "gear": return setGear(CarState.Gear.valueOf(need(v, "value").toUpperCase()), null);
             case "speed": return setGear(null, Integer.parseInt(need(v, "value")));
             case "door": return setDoor("open".equals(need(v, "value")));
@@ -239,6 +242,8 @@ public final class FakeCarBackend implements CarBackend {
     public synchronized void setReady(boolean ready) { this.ready = ready; }
 
     @Override public synchronized boolean ready() { return ready; }
+
+    @Override public synchronized SeatByWeather.Outside outsideTemperature() { return new SeatByWeather.Outside(outsideC, "fake outside=" + outsideC); }
 
     public String setPower(CarState.Power p) {
         synchronized (this) {

@@ -4,6 +4,7 @@ import com.chrisfriday.driverprofiles.profiles.CarBackend;
 import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.Profile;
 import com.chrisfriday.driverprofiles.profiles.Setting;
+import com.chrisfriday.driverprofiles.profiles.SettingRow;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ final class Describe {
 
     /** One value as the driver reads it: a number is worded as the editor words it (seconds, minutes, Off, degrees), through the Setting's own field. */
     private static String value(Setting s, String key, Object v) {
-        if (v instanceof Boolean) return Lang.t((Boolean) v ? "word.on" : "word.off");
+        if (v instanceof Boolean) return Lang.t((Boolean) v != SettingRow.inverted(s, key) ? "word.on" : "word.off");
         Setting.Field f = s.field(key);
         if (v instanceof Number && f != null && f.kind == Setting.Field.Kind.RANGE) return f.show(((Number) v).intValue());
         return Lang.value(String.valueOf(v));
@@ -30,7 +31,7 @@ final class Describe {
     /** What a setting will do when its profile loads, in one line under its name. {@code s} is null for the app's own settings. */
     static String summary(CarBackend car, Setting s, Profile.Entry e) {
         if (!e.ticked) return Lang.t("describe.left_alone");
-        if (e.lastUsed) return Lang.t("describe.last_used");
+        if (e.weather) return Lang.t("describe.weather");
         if (e.config.isEmpty()) return Lang.t("describe.ready");
         if (Setting.recallSlot(e.config) > 0) return Lang.t("describe.car_position", Setting.recallSlot(e.config));
         List<String> parts = new ArrayList<>();
@@ -41,7 +42,7 @@ final class Describe {
             if (v instanceof Boolean) {
                 parts.add(k.equals("on") ? Lang.t((Boolean) v ? "word.on" : "word.off")
                         : k.equals("visible") ? Lang.t((Boolean) v ? "word.shown" : "word.hidden")
-                        : Lang.t((Boolean) v ? "describe.field_on" : "describe.field_off", words(car, s, k)));
+                        : Lang.t((Boolean) v != SettingRow.inverted(s, k) ? "describe.field_on" : "describe.field_off", words(car, s, k)));
             } else if (v instanceof Integer) {
                 parts.add(words(car, s, k) + " " + v);
             } else {

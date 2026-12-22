@@ -6,4 +6,5 @@ app/lang/zz.txt
 car-day-evidence/
 .car-day.env
 car-day-evidence-*/
+car-logs-*/
 app/.car-check-from

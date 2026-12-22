@@ -6,6 +6,7 @@ import com.chrisfriday.driverprofiles.profiles.EchoFilter;
 import com.chrisfriday.driverprofiles.profiles.Gates;
 import com.chrisfriday.driverprofiles.profiles.HudAutoBrightness;
 import com.chrisfriday.driverprofiles.profiles.LateReport;
+import com.chrisfriday.driverprofiles.profiles.SeatByWeather;
 import com.chrisfriday.driverprofiles.profiles.SeatFans;
 import android.content.Context;
 
@@ -138,8 +139,13 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
     }
 
     /** From the gear and speed the service already takes; unknown until the first reading arrives. */
-    @Override public CarState state() {
-        return CarEvents.stateOf(link.live, System.currentTimeMillis(), Cars.driverRight(app));
+    @Override public CarState state() { return stateFrom(link.live); }
+
+    /** A real door answer is remembered, so a later unknown one counts as open (spec 4.4): see CarEvents.stateOf. */
+    private CarState stateFrom(CarReading r) {
+        boolean right = Cars.driverRight(app);
+        if (CarEvents.doorAnswered(r, right)) Cars.noteDoorAnswered(app);
+        return CarEvents.stateOf(r, System.currentTimeMillis(), right, Cars.doorAnswered(app));
     }
 
     /**
@@ -147,7 +153,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
      * on a guess (spec 4.4).
      */
     @Override public CarState freshState() {
-        return CarEvents.stateOf(link.readNow(), System.currentTimeMillis(), Cars.driverRight(app));   // null while not connected: not parked
+        return stateFrom(link.readNow());   // null while not connected: not parked
     }
 
     @Override public boolean stateKnown() {
@@ -596,6 +602,14 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             out.append(", ").append(i).append(" s ").append(mirrorReadings(a));
         }
         return out.toString();
+    }
+
+    /** hvac getTempratureOut as BYD's own A/C app reads it: whole degrees, 255 when not available, in the unit getTemperatureUnit gives (0 = Celsius; a car set to Fahrenheit is left alone). */
+    @Override public SeatByWeather.Outside outsideTemperature() {
+        AdasClient a = link.car;
+        if (a == null) return SeatByWeather.Outside.unknown("not connected to the car");
+        int out = a.raw("hvac", "getTempratureOut"), unit = a.raw("hvac", "getTemperatureUnit");
+        return new SeatByWeather.Outside(unit == 0 ? SeatByWeather.plausible(out) : null, "outside=" + out + " unit=" + unit);
     }
 
     @Override public String mirrorTiltReadings() {

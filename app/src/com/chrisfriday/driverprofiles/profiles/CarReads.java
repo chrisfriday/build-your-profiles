@@ -115,7 +115,8 @@ public final class CarReads {
     private static final String[] STATE = {
             "cabin:getGear", "sensor:getCurrentSpeed", "body:getPowerLevel", "cabin:getDoorLockStatusAreaLeftFront", "body:getDoorStateLeftFront",
             "body:getDoorStateRightFront", "body:getMainSaveOrRecoverState", "body:getAutoType", "sensor:getLightIntensity",
-            "setting:getRearViewEcuMirrorFlipState", "setting:getOutsideMirrorSysWorkSts"};   // the mirror log (StartupController)
+            "setting:getRearViewEcuMirrorFlipState", "setting:getOutsideMirrorSysWorkSts",   // the mirror log (StartupController)
+            "hvac:getTempratureOut"};   // Seat by weather: the outside temperature, whole degrees (255 when not available)
 
     /**
      * What the probe samples to learn things the app does not use yet: candidates for signals we have none for, other families of a reading, and the gates of
@@ -133,7 +134,7 @@ public final class CarReads {
             "body:getWindowblindInitState", "body:getSunroofWindowblindPosition",
             "setting:getSeatHeatingStateLeftRear", "setting:getSeatHeatingStateRightRear",
             "setting:getSeatHeatingStateRearLeft", "setting:getSeatHeatingStateRearRight",
-            "setting:getSteeringWheelHeatingState", "hvac:getTempratureOut",
+            "setting:getSteeringWheelHeatingState",
             "cabin:getGear", "cabin:getDoorLockStatusAreaLeftFront", "cabin:getDoorLockStatusRightFront",
             "cabin:getDoorLockStatusLeftRear", "cabin:getDoorLockStatusAreaRightRear",
             "cabin:getDoorStatusAreaLeftFront", "cabin:getDoorStatusAreaRightFront",

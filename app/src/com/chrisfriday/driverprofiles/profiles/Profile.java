@@ -19,8 +19,8 @@ public final class Profile {
     /** One ticked/unticked setting. Unticked = the profile leaves that setting alone. */
     public static final class Entry {
         public boolean ticked;
-        /** True: apply whatever was last used (climate, seat climate, wheel heat; spec 9.6). */
-        public boolean lastUsed;
+        /** True: the seat is set from the outside temperature when the profile loads (Seat climate only; SeatByWeather). */
+        public boolean weather;
         public Map<String, Object> config = new LinkedHashMap<>();
 
         public Entry() {}
@@ -32,13 +32,13 @@ public final class Profile {
         /** Hold what {@code fresh} holds, staying the same object. */
         public void takeOn(Entry fresh) {
             ticked = fresh.ticked;
-            lastUsed = fresh.lastUsed;
+            weather = fresh.weather;
             config = fresh.config;
         }
 
         Entry copy() {
             Entry e = new Entry(ticked, config);
-            e.lastUsed = lastUsed;
+            e.weather = weather;
             return e;
         }
     }
@@ -68,6 +68,12 @@ public final class Profile {
     public boolean phoneDropOthers = false;
     /** Move CarPlay to {@link #phoneMac} when the profile loads. Only has an effect once Check settings has shown that works on this car. */
     public boolean phoneCarPlay = true;
+    /** Seat by weather (SeatByWeather): the driver's seat heating when it is colder than this outside, 0 = never. */
+    public int seatHeatBelow = 0;
+    public String seatHeatLevel = SeatByWeather.LOW;
+    /** The driver's seat ventilation when it is hotter than this outside, 0 = never. */
+    public int seatVentAbove = 0;
+    public String seatVentLevel = SeatByWeather.LOW;
     /** Car settings and 9a app settings by key; absent = unticked. */
     public final Map<String, Entry> settings = new LinkedHashMap<>();
 
@@ -97,6 +103,10 @@ public final class Profile {
         phoneConnect = fresh.phoneConnect;
         phoneDropOthers = fresh.phoneDropOthers;
         phoneCarPlay = fresh.phoneCarPlay;
+        seatHeatBelow = fresh.seatHeatBelow;
+        seatHeatLevel = fresh.seatHeatLevel;
+        seatVentAbove = fresh.seatVentAbove;
+        seatVentLevel = fresh.seatVentLevel;
         for (Map.Entry<String, Entry> s : settings.entrySet()) if (!fresh.settings.containsKey(s.getKey())) s.getValue().takeOn(new Entry());
         for (Map.Entry<String, Entry> s : fresh.settings.entrySet()) {
             Entry mine = settings.get(s.getKey());
@@ -123,6 +133,10 @@ public final class Profile {
         p.avatar = avatar;
         p.autoLoad = autoLoad;
         p.offerSaveChanges = offerSaveChanges;
+        p.seatHeatBelow = seatHeatBelow;
+        p.seatHeatLevel = seatHeatLevel;
+        p.seatVentAbove = seatVentAbove;
+        p.seatVentLevel = seatVentLevel;
         // car settings and preferences are copied; photo and phone are not
         for (Map.Entry<String, Entry> e : settings.entrySet()) p.settings.put(e.getKey(), e.getValue().copy());
         return p;
@@ -155,11 +169,17 @@ public final class Profile {
         m.put("phoneConnect", phoneConnect);
         m.put("phoneDropOthers", phoneDropOthers);
         m.put("phoneCarPlay", phoneCarPlay);
+        if (seatHeatBelow != 0 || seatVentAbove != 0) {   // written only once the driver has set a rule, so an untouched profile reads the same as before
+            m.put("seatHeatBelow", seatHeatBelow);
+            m.put("seatHeatLevel", seatHeatLevel);
+            m.put("seatVentAbove", seatVentAbove);
+            m.put("seatVentLevel", seatVentLevel);
+        }
         Map<String, Object> ss = new LinkedHashMap<>();
         for (Map.Entry<String, Entry> e : settings.entrySet()) {
             Map<String, Object> em = new LinkedHashMap<>();
             em.put("ticked", e.getValue().ticked);
-            em.put("lastUsed", e.getValue().lastUsed);
+            if (e.getValue().weather) em.put("weather", true);   // written only when set, so every other profile reads the same as before
             em.put("config", new LinkedHashMap<>(e.getValue().config));
             ss.put(e.getKey(), em);
         }
@@ -187,12 +207,16 @@ public final class Profile {
         p.phoneConnect = bool(m.get("phoneConnect"), true);
         p.phoneDropOthers = bool(m.get("phoneDropOthers"), false);
         p.phoneCarPlay = bool(m.get("phoneCarPlay"), true);
+        p.seatHeatBelow = num(m.get("seatHeatBelow"), 0);
+        p.seatHeatLevel = SeatByWeather.HIGH.equals(str(m.get("seatHeatLevel"), "")) ? SeatByWeather.HIGH : SeatByWeather.LOW;
+        p.seatVentAbove = num(m.get("seatVentAbove"), 0);
+        p.seatVentLevel = SeatByWeather.HIGH.equals(str(m.get("seatVentLevel"), "")) ? SeatByWeather.HIGH : SeatByWeather.LOW;
         Object ss = m.get("settings");
         if (ss instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) ss).entrySet()) {
             Map<String, Object> em = (Map<String, Object>) e.getValue();
             Entry en = new Entry();
             en.ticked = bool(em.get("ticked"), false);
-            en.lastUsed = bool(em.get("lastUsed"), false);
+            en.weather = bool(em.get("weather"), false);   // "lastUsed" in an older file is ignored: the values it kept are now just the fixed ones
             Object c = em.get("config");
             if (c instanceof Map) en.config = new LinkedHashMap<>((Map<String, Object>) c);
             Setting known = Setting.byKey(e.getKey());

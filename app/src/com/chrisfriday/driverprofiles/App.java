@@ -15,7 +15,6 @@ public class App extends Application {
         try {
             Cars.startup(this);
             Theme.refresh(this);
-            Cars.startRecording(this);
             HomeCard.refresh(this);   // also after the car force-stopped the app, which cancels the card's taps
             BtWatcher.start(this);
         } catch (RuntimeException e) {

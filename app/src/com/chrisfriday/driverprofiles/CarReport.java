@@ -36,6 +36,64 @@ final class CarReport {
     private CarReport() {
     }
 
+    /** What a CarPlay move that did not happen needs: whether the check passed, what each profile asks for, and the log of the last loads. */
+    private static String carPlay(Context c) {
+        List<com.chrisfriday.driverprofiles.profiles.CarPlayReport.Row> rows = new ArrayList<>();
+        try {
+            for (com.chrisfriday.driverprofiles.profiles.Profile p : Cars.store(c).list())
+                rows.add(new com.chrisfriday.driverprofiles.profiles.CarPlayReport.Row(p.phoneMac != null, p.phoneConnect, p.phoneCarPlay));
+        } catch (java.io.IOException | RuntimeException e) {
+            Log.w(Cars.TAG, "car report: profiles: " + e);
+        }
+        String log = null;
+        File dir = c.getExternalFilesDir(null);
+        File f = dir == null ? null : new File(dir, "carplay-log.txt");
+        if (f != null && f.canRead()) {
+            try { log = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); } catch (java.io.IOException e) { Log.w(Cars.TAG, "car report: carplay log: " + e); }
+        }
+        return com.chrisfriday.driverprofiles.profiles.CarPlayReport.section(CheckPanel.carPlayProven(c), rows, log, 40);
+    }
+
+    /**
+     * Every getter the car's own list has with "temp" in its name, asked once with no arguments and read as a whole number and as a decimal. Nothing is
+     * changed. The cabin and outside temperature are in here if the car has them: set-points (the 22 the driver sets) read the same way, so a
+     * reading that differs from them is the real one. Names are the car's own, spelling included.
+     */
+    private static String temperatures(AdasClient adas) {
+        StringBuilder b = new StringBuilder("\nTemperatures (every getter with \"temp\" in its name, asked with no arguments, nothing is changed):\n");
+        int n = 0;
+        for (String svc : new String[]{"hvac", "sensor", "cabin", "body", "setting", "general", "assist"}) {
+            java.util.TreeSet<String> names = new java.util.TreeSet<>();
+            try { for (String m : Codes.get().iface(svc).keySet()) if (m.startsWith("get") && m.toLowerCase(Locale.US).contains("temp")) names.add(m); }
+            catch (RuntimeException e) { Log.w(Cars.TAG, "car report: temperatures " + svc + ": " + e); }
+            for (String m : names) {
+                int i = adas.raw(svc, m);
+                float f = adas.rawFloat(svc, m);
+                b.append(String.format(Locale.US, "  %-48s int %-12s float %s%n", svc + "." + m,
+                        i == Integer.MIN_VALUE ? "no answer" : String.valueOf(i), Float.isNaN(f) ? "no answer" : String.valueOf(f)));
+                n++;
+            }
+        }
+        if (n == 0) b.append("  the car's list has none\n");
+        return b.toString();
+    }
+
+    /** Why the picker did or did not appear: the last lines of startup-log.txt. */
+    private static String startup(Context c) {
+        StringBuilder b = new StringBuilder("\nStart-up (last 40 lines of startup-log.txt):\n");
+        File dir = c.getExternalFilesDir(null);
+        File f = dir == null ? null : new File(dir, "startup-log.txt");
+        if (f == null || !f.canRead()) return b.append("  nothing recorded yet\n").toString();
+        try {
+            String[] all = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n");
+            for (int i = Math.max(0, all.length - 40); i < all.length; i++) b.append("  ").append(all[i]).append('\n');
+        } catch (java.io.IOException e) {
+            Log.w(Cars.TAG, "car report: startup log: " + e);
+            b.append("  not readable\n");
+        }
+        return b.toString();
+    }
+
     /** Builds the report (blocking, up to ~10 s), saves it, returns {summary, path or error}. */
     static String[] make(Context c) {
         StringBuilder top = new StringBuilder(), rest = new StringBuilder();
@@ -77,6 +135,7 @@ final class CarReport {
         if (!adas.isReady()) {
             top.append("  can't reach the car's ADAS service (CarAdapterService)\n");
         } else {
+            top.append(temperatures(adas));
             top.append(CarReads.top(adas::read));   // read() falls back to the built-in numbers; the CAR READS below do not
         }
         String navi = Settings.Global.getString(c.getContentResolver(), "moet_extension_navi_display_mode");
@@ -105,6 +164,8 @@ final class CarReport {
         String listeners = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
         top.append("  revive grant   ").append(listeners != null && listeners.contains(c.getPackageName())
                 ? "yes" : "no").append('\n');
+        top.append(carPlay(c));
+        top.append(startup(c));
 
         top.append(reads);
         // Android settings the app reads or writes beside the car's own calls (the raw number, "never set" when the car has not stored one)

@@ -132,6 +132,9 @@ public final class Roster {
             if (other != null && !other.id.equals(p.id)) store.change(other.id, o -> { o.phoneMac = null; o.phoneName = ""; });
         }
         Profile saved = store.change(p.id, x -> {
+            // adding a phone to a Profile that had none starts both of its choices on again, whatever they were set to before.
+            // "Disconnect other phones" is left alone: it ends another phone's call or audio, so it is never switched on for anyone.
+            if (mac != null && x.phoneMac == null) { x.phoneConnect = true; x.phoneCarPlay = true; }
             x.phoneMac = mac;
             if (mac == null) x.phoneName = "";
             else if (name != null) x.phoneName = name;

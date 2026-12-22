@@ -78,6 +78,13 @@ public class CarEventsTest {
         CarReading g = r(3, 1, 0, 2); g.wall = now - 5_000;
         check(CarEvents.stateOf(g, now, false).movementAllowed(), "state: a fresh P at 0 km/h allows movement");
         check(!CarEvents.stateOf(null, now, false).movementAllowed() && !CarEvents.stateOf(null, now, false).isParked(), "state: no reading means not parked");
+        CarReading u = r(3, 1, 0, 2); u.wall = now - 5_000; u.doorLF = -1; u.doorRF = -1;
+        check(CarEvents.stateOf(u, now, true).movementAllowed() && CarEvents.stateOf(u, now, true, false).movementAllowed(), "state: an unknown door on a car that has never answered it allows movement");
+        check(!CarEvents.stateOf(u, now, true, true).movementAllowed() && !CarEvents.stateOf(u, now, false, true).movementAllowed(), "state: an unknown door on a car that has answered it blocks movement, on either side");
+        check(CarEvents.stateOf(u, now, true, true).driverDoorOpen, "state: ...and reads as an open door");
+        u.doorRF = 0;
+        check(CarEvents.stateOf(u, now, true, true).movementAllowed(), "state: a closed door still allows movement on a car that has answered it");
+        check(CarEvents.doorAnswered(u, true) && !CarEvents.doorAnswered(u, false) && !CarEvents.doorAnswered(null, true), "door answered: only the driver's side counts, a closed door is an answer, no reading is not");
         g.wall = now - 200_000;
         check(!CarEvents.stateOf(g, now, false).movementAllowed(), "state: a reading from 200 s ago (service stopped) is not trusted");
         g.wall = now + 60_000;

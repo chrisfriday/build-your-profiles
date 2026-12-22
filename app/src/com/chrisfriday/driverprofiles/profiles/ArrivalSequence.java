@@ -72,22 +72,39 @@ public final class ArrivalSequence {
     // ---- signs of an arrival ----------------------------------------------------------------------
 
     /** The car came on. A check is made unless one was just made and the car has not been off since. */
-    public void onPowerOn() { if (due()) schedule(); }
+    public void onPowerOn() { sign("power on"); }
 
     /** The screen woke: the same as the car coming on. */
-    public void onScreenWake() { if (due()) schedule(); }
+    public void onScreenWake() { sign("screen wake"); }
+
+    /** A sign of arrival: log it, and say so when it is passed over. */
+    private void sign(String what) {
+        long last;
+        synchronized (this) { last = lastEval; }
+        long ago = scheduler.now() - last;
+        if (due()) {
+            out.log("start-up: " + what + ", checking in " + SETTLE_MS / 1000.0 + " s");
+            schedule();
+        } else out.log("start-up: " + what + " passed over, a check was made " + ago / 1000 + " s ago and no switch-off was seen since");
+    }
 
     /** The app started. With the floating picker, a car found already on gets the same check as one that has just come on. */
     public void onStart() {
+        out.log("start-up: the app started");
         scheduler.after(SETTLE_MS, () -> lookAtStart(0));
     }
 
     private void lookAtStart(int looked) {
-        if (!in.stateKnown()) { if (looked < START_LOOKS) scheduler.after(RETRY_MS, () -> lookAtStart(looked + 1)); }
-        else if (in.carOn()) onPowerOn();
+        if (!in.stateKnown()) {
+            if (looked < START_LOOKS) scheduler.after(RETRY_MS, () -> lookAtStart(looked + 1));
+            else out.log("start-up: gave up after " + START_LOOKS * RETRY_MS / 1000 + " s, the car never gave a first reading");
+        }
+        else if (in.carOn()) { out.log("start-up: the app started with the car already on" + (looked > 0 ? " (first reading after " + looked * RETRY_MS / 1000 + " s)" : "")); onPowerOn(); }
+        else out.log("start-up: the app started and the car is off");
     }
 
     public void onPowerOff() {
+        out.log("start-up: power off seen");
         synchronized (this) {
             pending = false;
             retries = 0;
@@ -126,7 +143,7 @@ public final class ArrivalSequence {
         boolean known = in.stateKnown();
         int waited;
         synchronized (this) {
-            if (gen != generation) return;   // the car was switched off while this waited
+            if (gen != generation) { out.log("start-up: check dropped, the car was switched off while it waited"); return; }
             if (!known && retries < MAX_RETRIES) {
                 retries++;
                 scheduler.after(RETRY_MS, () -> evaluate(gen));

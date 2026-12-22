@@ -50,7 +50,7 @@ final class StartupController implements CarBackend.CarListener {
                 Cars.changeDetector.reset();
                 Cars.loadHistory(StartupController.this.app).switchedOff();
             }
-            @Override public void log(String line) { Log.i(Cars.TAG, line); }
+            @Override public void log(String line) { Log.i(Cars.TAG, line); StartupLog.write(StartupController.this.app, line); }
         });
     }
 
@@ -83,7 +83,8 @@ final class StartupController implements CarBackend.CarListener {
     /** Do what an Arrival decided. */
     private void carryOut(Arrival.Decision d) throws IOException {
         if (d.kind == Arrival.Kind.SKIP) return;
-        if (CheckPanel.isOpen()) { Log.i(Cars.TAG, "start-up: left alone while settings are being checked"); return; }
+        if (CheckPanel.isOpen()) { Log.i(Cars.TAG, "start-up: left alone while settings are being checked"); StartupLog.write(app, "start-up: left alone while settings are being checked"); return; }
+        StartupLog.write(app, "start-up: showing the picker");
         StartupOverlay.show(app, d.preselectId);   // a small window that waits for a tap: nothing loads by itself
     }
 

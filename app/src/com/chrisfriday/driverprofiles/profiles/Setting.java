@@ -51,16 +51,18 @@ public enum Setting {
     STEERING_FEEL("drive.steering", Group.DRIVING, false, 0, choice("feel", "comfort", "comfort", "sport")),
     // BYD's own page calls these "Steering Assist Mode" and "Brake Assist Mode", each Comfort / Sport
     BRAKE_FEEL("drive.brake", Group.DRIVING, false, 0, choice("feel", "comfort", "comfort", "sport")),
+    // The key "sync" is stored as the car holds it (true = one temperature for both sides) but the driver sees it as the car's Dual button, the other way
+    // round: see SettingRow.inverted. The editor draws it above the temperatures (the stored order stays), and the passenger's only shows while it is on.
     // As BydHvac has it: whole degrees Celsius 17 to 33 (the car's own limits), fan 1 to 7, and the car's seven air
     // distribution modes in the car's numbering (the position here plus one is the value the car takes).
-    CLIMATE("cabin.climate", Group.CABIN, false, Flag.LAST_USED,
+    CLIMATE("cabin.climate", Group.CABIN, false, 0,
             range("driverTemp", 17, 33, 22).shown(v -> v + "\u00b0"), range("passengerTemp", 17, 33, 22).shown(v -> v + "\u00b0"), sw("sync", true), range("fan", 1, 7, 3),
             choice("distribution", "face", Styles.AIR),
             sw("ac", true), sw("recirculation", false), sw("auto", true)),
-    SEAT_CLIMATE("cabin.seatclimate", Group.CABIN, false, Flag.LAST_USED,
+    SEAT_CLIMATE("cabin.seatclimate", Group.CABIN, false, 0,
             choice("driverHeat", "off", "off", "low", "high"), choice("driverVent", "off", "off", "low", "high"),
             choice("passengerHeat", "off", "off", "low", "high"), choice("passengerVent", "off", "off", "low", "high")),
-    WHEEL_HEAT("cabin.wheelheat", Group.CABIN, false, Flag.LAST_USED,
+    WHEEL_HEAT("cabin.wheelheat", Group.CABIN, false, 0,
             choice("level", "off", "off", "low", "high")),
     AMBIENT("cabin.ambient", Group.CABIN, false, 0,
             // As BYD's own screen (My Car > Ambient Light) has it: the lit area, a colour that is an INDEX into the car's
@@ -157,7 +159,7 @@ public enum Setting {
 
     /** Traits a setting can have. */
     static final class Flag {
-        static final int LAST_USED = 1, READ_ONLY = 2;
+        static final int READ_ONLY = 2;
         private Flag() {}
     }
 
@@ -241,8 +243,6 @@ public enum Setting {
     public final Group group;
     /** Seat, mirror and steering movement: only under the safety rules (spec 4.4). The sunshade is NOT one: it applies whatever the gear (spec 4.4, 9.10). */
     public final boolean movement;
-    /** Can follow whatever the driver last used instead of fixed values (climate, seat climate, wheel heat). */
-    public final boolean lastUsedCapable;
     /** The editor shows the saved values as text and offers "Save current", not a control per value (seat, mirrors). */
     public final boolean readOnlySaved;
     /** Every value in the configuration, in the order the car reports them. */
@@ -252,7 +252,6 @@ public enum Setting {
         this.key = key;
         this.group = group;
         this.movement = movement;
-        this.lastUsedCapable = (flags & Flag.LAST_USED) != 0;
         this.readOnlySaved = (flags & Flag.READ_ONLY) != 0;
         this.fields = fields;
     }

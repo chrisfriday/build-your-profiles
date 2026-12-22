@@ -27,7 +27,7 @@ public class SettingRowTest {
             if (in != null) {
                 inline++;
                 check(s.fields.length == 1 && s.fields[0] == in, s + ": an inline field is the Setting's only field");
-                check(!s.lastUsedCapable && !s.readOnlySaved, s + ": an inline Setting is not last-used or read-only");
+                check(!s.readOnlySaved, s + ": an inline Setting is not last-used or read-only");
             }
             Setting.Field on = SettingRow.onField(s);
             if (on != null) check(on.kind == Setting.Field.Kind.SWITCH && on.key.equals("on"), s + ": an on field is a switch called on");

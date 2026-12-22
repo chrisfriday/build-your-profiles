@@ -76,8 +76,8 @@ public final class ChangeDetector {
         return m;
     }
 
-    /** A Setting the Profile keeps fixed values for: ticked, and not "last used" (that one saves itself). Only these are compared with the car. */
-    static boolean manages(Profile.Entry e) { return e != null && e.ticked && !e.lastUsed; }
+    /** A Setting the Profile keeps fixed values for: ticked, and not set by the weather. Only these are compared with the car. */
+    static boolean manages(Profile.Entry e) { return e != null && e.ticked && !e.weather; }
 
     /** What {@link #check} needs from the car: the current value of every Setting the Profile manages that the car supports and can read now. */
     public static Map<Setting, Map<String, Object>> readings(Profile p, CarBackend car) {
@@ -89,7 +89,27 @@ public final class ChangeDetector {
                 if (cap.isSupported()) now.put(s, asSaved(p.settings.get(s.key).config, cap, cap.read()));
             } catch (CarBackend.CarException ignored) { }
         }
+        Map<String, Object> climate = now.get(Setting.CLIMATE);
+        Object savedRecirc = p.settings.get(Setting.CLIMATE.key) == null ? null : p.settings.get(Setting.CLIMATE.key).config.get("recirculation");
+        if (climate != null && savedRecirc != null && parkingRecirculationOn(car)) {   // see below: the car turned it on itself when it was parked
+            climate = new LinkedHashMap<>(climate);
+            climate.put("recirculation", savedRecirc);
+            now.put(Setting.CLIMATE, climate);
+        }
         return now;
+    }
+
+    /**
+     * True when the car's "Auto Internal Circulation upon Parking" is on. The car then turns the recirculation on by itself when it is put into Park, so
+     * the recirculation it shows then is not the driver's change and is not offered for saving. Unreadable or not fitted: false, and it is compared as usual.
+     */
+    static boolean parkingRecirculationOn(CarBackend car) {
+        try {
+            CarBackend.Capability extras = car.capability(Setting.AC_EXTRAS);
+            return extras.isSupported() && Boolean.TRUE.equals(extras.read().get("parkingRecirculation"));
+        } catch (CarBackend.CarException e) {
+            return false;
+        }
     }
 
     /**

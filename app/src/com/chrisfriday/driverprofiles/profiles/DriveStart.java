@@ -154,11 +154,11 @@ public final class DriveStart {
 
     // ---- what a Profile wants ---------------------------------------------------------------------
 
-    /** Does this Profile want the alert off? Ticked, a fixed value (not "last used"), and set to off. */
+    /** Does this Profile want the alert off? Ticked, and set to off. */
     public static boolean wantedOff(Profile p, Setting s) {
         if (p == null) return false;
         Profile.Entry e = p.settings.get(s.key);
-        if (e == null || !e.ticked || e.lastUsed) return false;
+        if (e == null || !e.ticked) return false;
         return Alerts.isOff(s, e.config);
     }
 
@@ -166,7 +166,7 @@ public final class DriveStart {
     public static int seatLevel(Profile p, boolean driver) {
         if (p == null) return FAN_OFF;
         Profile.Entry e = p.settings.get(Setting.SEAT_CLIMATE.key);
-        if (e == null || !e.ticked) return FAN_OFF;
+        if (e == null || !e.ticked || e.weather) return FAN_OFF;   // set by the weather instead: no fixed level to keep
         return SeatFans.level(e.config.get(driver ? "driverVent" : "passengerVent"));
     }
 }

@@ -49,8 +49,8 @@ public class DescribeTest {
         com.chrisfriday.driverprofiles.profiles.TestLang.en();
         check("Left alone".equals(Describe.summary(CAR, Setting.DRIVE_MODE, entry(false, m("mode", "sport")))), "summary: unticked reads Left alone");
         Profile.Entry lu = entry(true, m("driverTemp", 21));
-        lu.lastUsed = true;
-        check("Settings last used".equals(Describe.summary(CAR, Setting.CLIMATE, lu)), "summary: last-used mode says so");
+        lu.weather = true;
+        check("Automatic by weather".equals(Describe.summary(CAR, Setting.SEAT_CLIMATE, lu)), "summary: the weather mode says so");
         check("Ready".equals(Describe.summary(CAR, Setting.DRIVE_MODE, entry(true, m()))), "summary: ticked with nothing saved is Ready");
         check("Sport".equals(Describe.summary(CAR, Setting.DRIVE_MODE, entry(true, m("mode", "sport")))), "summary: a choice is capitalised");
         check("Off".equals(Describe.summary(CAR, Setting.ADAS_DMS, entry(true, m("on", Boolean.FALSE)))), "summary: on/off reads On or Off");

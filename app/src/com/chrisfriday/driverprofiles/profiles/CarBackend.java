@@ -67,6 +67,9 @@ public interface CarBackend {
     /** The name a part of a setting goes by on this car, for Lang.field: the field itself, unless this car's call does something else than that name says. */
     default String fieldWord(Setting s, String field) { return field; }
 
+    /** The temperature outside as the car's own A/C reads it, in whole degrees Celsius. No usable reading: the default. */
+    default SeatByWeather.Outside outsideTemperature() { return SeatByWeather.Outside.unknown("not available on this car"); }
+
     /** The mirrors as they stand, with the car's own words on tilting and moving, for the log of what Reverse does to them. Null: nothing to say. */
     default String mirrorTiltReadings() { return null; }
 

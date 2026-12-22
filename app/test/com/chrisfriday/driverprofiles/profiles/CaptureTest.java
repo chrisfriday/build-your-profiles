@@ -47,27 +47,25 @@ public class CaptureTest {
     public static void main(String[] args) {
         TestLang.en();
 
-        // save: the entry ends up ticked, holding the car's value, off "last used"
+        // save: the entry ends up ticked, holding the car's value
         Car car = new Car();
         car.capability(Setting.CLIMATE).value = m("fan", 3);
         Profile.Entry e = new Profile.Entry();
-        e.lastUsed = true;
-        check(Capture.save(car, Setting.CLIMATE, e) == Capture.Result.READ && e.ticked && !e.lastUsed && e.config.equals(m("fan", 3)), "save: ticked, the car's value, no longer last used");
+        check(Capture.save(car, Setting.CLIMATE, e) == Capture.Result.READ && e.ticked && e.config.equals(m("fan", 3)), "save: ticked, the car's value");
 
         // save, unreadable: nothing changes
         car.capability(Setting.CLIMATE).readable = false;
         Profile.Entry u = new Profile.Entry();
         u.config = m("fan", 1);
-        u.lastUsed = true;
-        check(Capture.save(car, Setting.CLIMATE, u) == Capture.Result.UNREADABLE && !u.ticked && u.lastUsed && u.config.equals(m("fan", 1)), "save, unreadable: the entry is left exactly as it was");
+        check(Capture.save(car, Setting.CLIMATE, u) == Capture.Result.UNREADABLE && !u.ticked && u.config.equals(m("fan", 1)), "save, unreadable: the entry is left exactly as it was");
 
-        // initial: an empty entry starts from the car; a Setting that can apply "last used" does
+        // initial: an empty entry starts from the car
         Car c2 = new Car();
         c2.capability(Setting.CLIMATE).value = m("fan", 5);
         c2.capability(Setting.HUD).value = m("on", true);
         Profile.Entry ic = new Profile.Entry(), ih = new Profile.Entry();
-        check(Capture.initial(c2, Setting.CLIMATE, ic) == Capture.Result.READ && ic.config.equals(m("fan", 5)) && ic.lastUsed && !ic.ticked, "initial: climate starts from the car and applies last used; ticking is the caller's");
-        check(Capture.initial(c2, Setting.HUD, ih) == Capture.Result.READ && ih.config.equals(m("on", true)) && !ih.lastUsed, "initial: HUD starts from the car, not last used");
+        check(Capture.initial(c2, Setting.CLIMATE, ic) == Capture.Result.READ && ic.config.equals(m("fan", 5)) && !ic.ticked, "initial: climate starts from the car; ticking is the caller's");
+        check(Capture.initial(c2, Setting.HUD, ih) == Capture.Result.READ && ih.config.equals(m("on", true)), "initial: HUD starts from the car");
 
         // initial: an entry that already has a value is not touched and the car is not asked
         Profile.Entry has = new Profile.Entry();
@@ -75,21 +73,21 @@ public class CaptureTest {
         int before = c2.capability(Setting.CLIMATE).reads;
         check(Capture.initial(c2, Setting.CLIMATE, has) == Capture.Result.READ && has.config.equals(m("fan", 2)) && c2.capability(Setting.CLIMATE).reads == before, "initial: an existing value is kept and the car is not asked");
 
-        // initial, unreadable: no value, but last used still defaults for a Setting that can
+        // initial, unreadable: no value
         Car c3 = new Car();
         c3.capability(Setting.CLIMATE).readable = false;
         Profile.Entry iu = new Profile.Entry();
-        check(Capture.initial(c3, Setting.CLIMATE, iu) == Capture.Result.UNREADABLE && iu.config.isEmpty() && iu.lastUsed, "initial, unreadable: UNREADABLE, no value, but a Setting that can apply last used still does");
+        check(Capture.initial(c3, Setting.CLIMATE, iu) == Capture.Result.UNREADABLE && iu.config.isEmpty(), "initial, unreadable: UNREADABLE and no value");
 
         // tick: the saved entry takes what was read only while it holds nothing
         Profile.Entry saved = new Profile.Entry(), read = new Profile.Entry();
-        read.config = m("fan", 5); read.lastUsed = true;
+        read.config = m("fan", 5);
         Capture.tick(saved, read);
-        check(saved.ticked && saved.lastUsed && saved.config.equals(m("fan", 5)), "tick: an empty saved entry is ticked with what the car had");
+        check(saved.ticked && saved.config.equals(m("fan", 5)), "tick: an empty saved entry is ticked with what the car had");
         Profile.Entry kept = new Profile.Entry();
         kept.config = m("fan", 2);
         Capture.tick(kept, read);
-        check(kept.ticked && !kept.lastUsed && kept.config.equals(m("fan", 2)), "tick: values saved meanwhile are kept");
+        check(kept.ticked && kept.config.equals(m("fan", 2)), "tick: values saved meanwhile are kept");
         Profile.Entry quiet = new Profile.Entry();
         quiet.config = m("fan", 4);
         Capture.tick(quiet, null);
@@ -143,18 +141,18 @@ public class CaptureTest {
         check(nAll == Setting.values().length - 2, "all: counts what was read (not the unsupported, not the unreadable): " + nAll);
         check(!pa.entry(Setting.CLIMATE.key).ticked, "all: an unreadable Setting is unticked");
         check(!pa.settings.containsKey(Setting.REGEN.key), "all: an unsupported Setting is not touched");
-        check(pa.entry(Setting.SEAT_CLIMATE.key).ticked && pa.entry(Setting.SEAT_CLIMATE.key).lastUsed == Setting.SEAT_CLIMATE.lastUsedCapable, "all: a saved Setting is ticked, last-used where it can be");
+        check(pa.entry(Setting.SEAT_CLIMATE.key).ticked, "all: a saved Setting is ticked");
 
         // readings for the changes prompt: only what the Profile manages, supported and readable
         Car rc = new Car();
         Profile pr = new Profile();
         pr.entry(Setting.DRIVE_MODE.key).ticked = true;
-        pr.entry(Setting.CLIMATE.key).ticked = true; pr.entry(Setting.CLIMATE.key).lastUsed = true;   // saves itself: not compared
+        pr.entry(Setting.CLIMATE.key).ticked = true; pr.entry(Setting.CLIMATE.key).weather = true;
         pr.entry(Setting.CREEP.key).ticked = false;                                                   // not managed
         pr.entry(Setting.BRAKE_FEEL.key).ticked = true; rc.capability(Setting.BRAKE_FEEL).readable = false;
         pr.entry(Setting.STEERING_FEEL.key).ticked = true; rc.capability(Setting.STEERING_FEEL).supported = false;
         Map<Setting, Map<String, Object>> got = ChangeDetector.readings(pr, rc);
-        check(got.keySet().equals(java.util.EnumSet.of(Setting.DRIVE_MODE)), "readings: only ticked, fixed-value, supported, readable Settings: " + got.keySet());
+        check(got.keySet().equals(java.util.EnumSet.of(Setting.DRIVE_MODE)), "readings: only ticked, not set by the weather, supported, readable Settings: " + got.keySet());
 
         // a field the car decides for itself is not a change
         Car ac = new Car();

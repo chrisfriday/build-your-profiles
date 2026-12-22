@@ -15,7 +15,6 @@ import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.LoadFlow;
 import com.chrisfriday.driverprofiles.profiles.LoadHistory;
 import com.chrisfriday.driverprofiles.profiles.FakeCarBackend;
-import com.chrisfriday.driverprofiles.profiles.LastUsedRecorder;
 import com.chrisfriday.driverprofiles.profiles.Profile;
 import com.chrisfriday.driverprofiles.profiles.ProfileLoader;
 import com.chrisfriday.driverprofiles.profiles.ProfileStore;
@@ -40,7 +39,6 @@ final class Cars {
     private static CarBackend car;
     private static ProfileStore store;
     private static ProfileLoader loader;
-    private static final LastUsedRecorder recorder = new LastUsedRecorder();
     static final ChangeDetector changeDetector = new ChangeDetector();
     private static StartupController startup;
     /** The app's live link to the car: the service fills it in, the car backend and reports read it. */
@@ -87,6 +85,13 @@ final class Cars {
      */
     static boolean driverRight(Context c) { return "right".equals(settings(c).driverSide()); }
 
+    private static final String DOOR_ANSWERED = "doorAnswered";
+
+    /** This car has, at some time, given a real answer for the driver's door. Kept in storage: the app is restarted at every switch-off. */
+    static boolean doorAnswered(Context c) { return prefs(c).getBoolean(DOOR_ANSWERED, false); }
+
+    static void noteDoorAnswered(Context c) { if (!doorAnswered(c)) prefs(c).edit().putBoolean(DOOR_ANSWERED, true).apply(); }
+
     /** The service read the car: the real backend turns changes into events. The fake car has its own events, so it ignores this. */
     static void onCarReading(Context c, CarReading r) {
         CarBackend b = car(c);
@@ -123,7 +128,7 @@ final class Cars {
                 @Override public void onGear(CarState.Gear g, int kph) { loader.tick(now()); }
                 @Override public void onDriverDoor(boolean open) { loader.tick(now()); }
                 @Override public void onManualSwitch(boolean inUse) { loader.tick(now()); }
-                @Override public void onSpecialMode(com.chrisfriday.driverprofiles.profiles.SpecialMode m, boolean on) { if (on) recorder.onModeStart(); }
+                @Override public void onSpecialMode(com.chrisfriday.driverprofiles.profiles.SpecialMode m, boolean on) { }
             });
         }
         return loader;
@@ -208,6 +213,11 @@ final class Cars {
                          * has moved CarPlay between two phones on this car, move CarPlay to it too. The favourite and connect calls do not move
                          * CarPlay. Off the caller's thread: the car's answer can take seconds. A failure only goes to the log; the load is not affected.
                          */
+                        @Override public void seatByWeather(final Profile p) {
+                            if (p.seatHeatBelow == 0 && p.seatVentAbove == 0) return;
+                            final CarBackend car = car(app);
+                            new Thread(() -> com.chrisfriday.driverprofiles.profiles.SeatByWeather.apply(car, p, line -> StartupLog.write(app, line)), "driverprofiles-seat-weather").start();
+                        }
                         @Override public void preferPhone(final Profile p, final java.util.function.BooleanSupplier stillWanted) {
                             final String mac = p.phoneMac;
                             final boolean drop = p.phoneDropOthers, connect = p.phoneConnect, carPlay = p.phoneCarPlay && CheckPanel.carPlayProven(app);
@@ -349,29 +359,6 @@ final class Cars {
     }
 
     // ---- 7.3 last-used recording ------------------------------------------------------------
-
-    private static boolean recording;
-
-    /** Start listening for the driver's own changes (idempotent). */
-    static synchronized void startRecording(final Context c) {
-        if (recording) return;
-        recording = true;
-        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-        // no timer ticking while nothing changes: a flush is scheduled only after a change, and repeats until it has been saved
-        final Runnable flush = new Runnable() {
-            @Override public void run() {
-                try { recorder.flush(now(), store(c)); } catch (IOException e) { Log.w(TAG, "last-used save failed: " + e); }
-                if (recorder.hasPending()) h.postDelayed(this, 1000);
-            }
-        };
-        for (Setting s : Setting.values()) {
-            if (!s.lastUsedCapable) continue;
-            car(c).capability(s).addListener((st, v, external) -> {
-                recorder.onChange(st, v, external, now(), car(c).state(), active(c));
-                if (recorder.hasPending()) { h.removeCallbacks(flush); h.postDelayed(flush, LastUsedRecorder.DEBOUNCE_MS + 100); }
-            });
-        }
-    }
 
     private static ProfileStore.LegacySettings legacy(final Context c) {
         return new ProfileStore.LegacySettings() {

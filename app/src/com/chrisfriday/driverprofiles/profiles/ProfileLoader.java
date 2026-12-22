@@ -125,7 +125,7 @@ public final class ProfileLoader implements LateReport {
         List<Setting> plan = new ArrayList<>();
         for (Setting s : LOAD_ORDER) {
             Profile.Entry e = p.settings.get(s.key);
-            if (e == null || !e.ticked) continue;
+            if (e == null || !e.ticked || e.weather) continue;   // a seat set by the weather is not written here: SeatByWeather does it after the load
             if (!car.capability(s).isSupported()) { r.unsupported.add(s); continue; }
             if (st.mode != null && st.mode.controls(s)) { r.skippedForMode.add(s); continue; }
             plan.add(s);

@@ -2,6 +2,19 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.1
+
+- **Seat by weather.** A driver can have their seat heated or ventilated from the outside temperature when their profile loads. Set it under Seat heating / ventilation by choosing Automatic by weather, then picking the temperature to heat below and the temperature to ventilate above, each with a Low or High level. It only acts on the driver's seat, and only if that seat is off. The temperature is the car's outside reading, because the head unit has no cabin reading to use. Checked on a Sealion 7 Premium.
+- **Settings last used is gone.** Climate control, Seat heating / ventilation and the heated steering wheel now apply the values saved in the profile, like every other setting. A profile that used Settings last used keeps the values it had recorded as its fixed values.
+- **Climate.** Sync is now Dual, as on the car's own screen, and sits above the temperatures. With Dual off there is one Temperature and the passenger's folds away.
+- **Short lists are switches.** A choice of a few short options, such as Cluster centre display, is drawn as a row of segments, not a drop-down.
+- **Automatic Driver Seat.** Ticking the driver seat position, or saving seat and mirror positions, now offers to turn off the car's Automatic Driver Seat, because it can interfere when a saved position is restored. You can leave it on. The seat position editor carries a note too.
+- **Recirculation at Park.** When the car's Auto Internal Circulation upon Parking is on, the car turns recirculation on by itself as it is parked. The changes prompt no longer offers that as something you changed.
+- **Start-up picker.** The picker could look frozen when the car was slow to answer, for example after the A/C was started remotely a while before getting in. A tap now closes it at once and the profile loads in the background.
+- **Start-up log.** `startup-log.txt` records each sign of arrival and what was done with it. The Car report has a Start-up section, a CarPlay section and a Temperatures section.
+- **Your phone.** Adding a phone to a profile that had none starts the connection and CarPlay again.
+- **Seat and mirror moves.** Once the car has answered for the driver's door, an unknown door reading counts as open.
+
 ## 1.0.0
 
 - **Moving CarPlay to a profile's phone works on a real car.** Checked in both directions between two phones. Following a phone that joins later (up to four minutes after a load) has not been tried on a car yet.

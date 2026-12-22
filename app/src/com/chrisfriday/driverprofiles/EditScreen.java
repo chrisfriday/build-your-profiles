@@ -51,6 +51,11 @@ final class EditScreen {
                         .setPositiveButton(yes, (d, w) -> onYes.run())
                         .setNegativeButton(Lang.t("common.cancel"), null));
             }
+            @Override public void ask(String title, String message, String yes, String no, Runnable onYes, Runnable onNo) {
+                host.show(host.dialog().setTitle(title).setMessage(message)
+                        .setPositiveButton(yes, (d, w) -> onYes.run())
+                        .setNegativeButton(no, (d, w) -> onNo.run()));
+            }
             @Override public void choose(String title, String[] options, java.util.function.IntConsumer picked) {
                 host.show(host.dialog().setTitle(title).setItems(options, (d, w) -> picked.accept(w)));
             }

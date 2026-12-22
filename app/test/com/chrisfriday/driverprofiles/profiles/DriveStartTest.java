@@ -97,14 +97,11 @@ public class DriveStartTest {
         // an unticked alert or "last used" is never touched
         Profile bare = profile("bare");
         tick(bare, Setting.ADAS_AEB, m("on", Boolean.TRUE));
-        Profile lu = profile("lu");
-        tick(lu, Setting.ADAS_DMS, m("on", Boolean.FALSE));
-        lu.entry(Setting.ADAS_DMS.key).lastUsed = true;
         DriveStart none = new DriveStart();
         none.onStart(T0);
         DriveStart.Readings on = car(true, Setting.ADAS_DMS, DriveStart.ON, Setting.ADAS_LANE, DriveStart.ON, Setting.ADAS_AEB, DriveStart.ON);
         check(none.tick(bare, on, T0 + 1).isEmpty(), "a profile that leaves alerts alone or keeps them on never switches one off");
-        check(none.tick(lu, on, T0 + 2).isEmpty() && none.tick(null, on, T0 + 3).isEmpty(), "last-used and no profile: nothing is touched");
+        check(none.tick(null, on, T0 + 3).isEmpty(), "no profile: nothing is touched");
 
         // loading a different profile re-arms for that profile only
         Profile sam = profile("sam");

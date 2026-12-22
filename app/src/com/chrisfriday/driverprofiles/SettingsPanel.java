@@ -15,6 +15,8 @@ import com.chrisfriday.driverprofiles.profiles.CarState;
 import com.chrisfriday.driverprofiles.profiles.Profile;
 import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.HudAutoBrightness;
+import com.chrisfriday.driverprofiles.profiles.AutoSeatAdvice;
+import com.chrisfriday.driverprofiles.profiles.SeatByWeather;
 import com.chrisfriday.driverprofiles.profiles.Setting;
 import com.chrisfriday.driverprofiles.profiles.SettingRow;
 
@@ -45,6 +47,8 @@ final class SettingsPanel {
         void toast(String message);
         /** Ask before going ahead; {@code onYes} runs only on a yes. */
         void confirm(String title, String message, String yes, Runnable onYes);
+        /** Offer a choice of two: {@code onYes} on the first button, {@code onNo} on the second (and nothing on a tap outside). */
+        void ask(String title, String message, String yes, String no, Runnable onYes, Runnable onNo);
         /** Let the person pick one of several options. */
         void choose(String title, String[] options, IntConsumer picked);
     }
@@ -57,8 +61,11 @@ final class SettingsPanel {
     /** Each ticked setting's way of redrawing just its own block, so adding or removing controls inside it can animate. */
     private final Map<Profile.Entry, Runnable> reflowers = new java.util.IdentityHashMap<>();
     /** The HUD's Automatic brightness switch moves Minimum and Maximum in and out and greys Brightness without redrawing the block. */
+    private final Map<Profile.Entry, TextView> driverName = new java.util.IdentityHashMap<>();   // the climate's first temperature: "Temperature" until Dual is on
     private final Map<Profile.Entry, Runnable> autoRefresh = new java.util.IdentityHashMap<>();
     private final Map<Profile.Entry, Runnable> summaryRefresh = new java.util.IdentityHashMap<>();
+    /** The profile this panel drew: where Seat by weather keeps its limits, which belong to the profile and not to the settings entry. */
+    private Profile drawn;
     /** The key each drawn entry is saved under. */
     private final Map<Profile.Entry, String> keys = new java.util.IdentityHashMap<>();
 
@@ -68,9 +75,11 @@ final class SettingsPanel {
     }
 
     LinearLayout build(final Profile p) {
+        drawn = p;
         summaryRefresh.clear();
         reflowers.clear();
         autoRefresh.clear();
+        driverName.clear();
         keys.clear();
         LinearLayout col = Panels.vertical(c);
         List<Setting> supported = host.car().supported();
@@ -157,6 +166,22 @@ final class SettingsPanel {
 
     /** Saves where the driver's seat and mirrors are now into the profile; every other setting keeps what the profile says (a single setting is saved from its own row). */
     void savePositions() {
+        adviseAutoSeat(this::savePositionsNow);
+    }
+
+    /**
+     * Before a profile starts managing the driver's seat position: if the car's Automatic Driver Seat is on, say it gets in the way of restoring the
+     * position and offer to turn it off. Either answer goes on with {@code then}.
+     */
+    private void adviseAutoSeat(final Runnable then) {
+        if (!AutoSeatAdvice.advise(host.car())) { then.run(); return; }
+        host.ask(Lang.t("panel.autoseat.title"), Lang.t("panel.autoseat.body"), Lang.t("panel.autoseat.off"), Lang.t("panel.autoseat.keep"), () -> {
+            host.toast(Lang.t(AutoSeatAdvice.turnOff(host.car()) ? "panel.autoseat.done" : "panel.autoseat.fail"));
+            then.run();
+        }, then);
+    }
+
+    private void savePositionsNow() {
         final Profile read = new Profile();   // the car is asked first: nothing waits on it while the store is held
         if (Capture.positions(host.car(), read) > 0) {
             host.change(p -> { for (Setting s : Capture.POSITIONS) if (read.ticked(s.key)) p.entry(s.key).takeOn(read.entry(s.key)); });
@@ -350,9 +375,10 @@ final class SettingsPanel {
             editor.animate().alpha(1f).setStartDelay(Motion.MOVE_MS / 8).setDuration(Motion.MOVE_MS * 7 / 8).setInterpolator(Motion.MOVE);   // its contents fade up as it opens
             Motion.height(editor, from, editor.getMeasuredHeight(), null);   // unfolds from the row
         };
+        final Runnable afterAdvice = s == Setting.SEAT_POSITION ? () -> adviseAutoSeat(doTick) : doTick;
         if (plan == SettingRow.Tick.CONFIRM_THEN_TICK) {
-            host.confirm(Lang.t("panel.safety.title", label), Lang.t("panel.safety.body", label), Lang.t("panel.safety.add"), doTick);
-        } else doTick.run();
+            host.confirm(Lang.t("panel.safety.title", label), Lang.t("panel.safety.body", label), Lang.t("panel.safety.add"), afterAdvice);
+        } else afterAdvice.run();
     }
 
     /** Take the right-hand element (a control or a summary) out of its row so it can be shown leaving; null if there is none. */
@@ -411,13 +437,16 @@ final class SettingsPanel {
     private View configEditor(final String key, final Setting s, final Profile.Entry e, final boolean onInRow) {
         LinearLayout w = Panels.well(c);
 
-        if (s.lastUsedCapable) {
-            LinearLayout seg = Ui.segmented(c, new String[]{Lang.t("panel.lastused"), Lang.t("panel.fixed")}, e.lastUsed ? 0 : 1, i -> {
-                host.change(x -> x.entry(key).lastUsed = i == 0);
+        if (s == Setting.SEAT_CLIMATE) {   // the seat can be set from fixed values or from the outside temperature
+            LinearLayout seg = Ui.segmented(c, new String[]{Lang.t("panel.fixed"), Lang.t("panel.weather")}, e.weather ? 1 : 0, i -> {
+                host.change(x -> x.entry(key).weather = i == 1);
                 reflow(e);
             });
             w.addView(Panels.field(c, Lang.t("panel.apply"), seg));
-            if (e.lastUsed) return w;
+            if (e.weather) {
+                w.addView(seatWeather());
+                return w;
+            }
         }
 
         boolean readOnly = s.readOnlySaved;
@@ -434,6 +463,12 @@ final class SettingsPanel {
                     reflow(e);
                 })));
             }
+            if (s == Setting.SEAT_POSITION && AutoSeatAdvice.applies(host.car())) {
+                TextView note = Kit.text(c, Lang.t("panel.autoseat.note"), 14, Colors.SUB, false);
+                note.setLineSpacing(Kit.dp(c, 3), 1f);
+                note.setPadding(0, 0, 0, Kit.dp(c, 8));
+                w.addView(note);
+            }
             TextView t = Kit.text(c, Setting.recallSlot(e.config) > 0
                     ? Lang.t("panel.recall", Setting.recallSlot(e.config))
                     : Describe.readout(e), 16, Colors.SUB, false);
@@ -445,10 +480,17 @@ final class SettingsPanel {
             View pending = null;   // a label + control field waiting for a partner: two such fields share a row
             final java.util.Set<String> has = host.car().capability(s).fields();   // null = the car has every part of this setting
             LinearLayout limits = null;   // the HUD's Minimum and Maximum: one box that unfolds under the Automatic brightness switch
+            LinearLayout passenger = null;   // the climate's passenger temperature: one box that unfolds under the Dual switch
             LinearLayout brightness = null;   // the HUD's own Brightness: greyed while Automatic brightness is on
             for (Setting.Field fld : SettingRow.editorFields(s, has, onInRow)) {   // from the setting's own schema, not from whichever keys the profile happens to hold
-                if (SettingRow.hidden(s, e, fld.key) && (!SettingRow.indented(s, fld.key) || Boolean.FALSE.equals(e.config.get("on")))) continue;
+                if (SettingRow.hidden(s, e, fld.key) && (!SettingRow.folds(s, fld.key) || Boolean.FALSE.equals(e.config.get("on")))) continue;
                 View f = fieldView(s, fld, e);
+                if (s == Setting.CLIMATE && SettingRow.folds(s, fld.key)) {   // the passenger's temperature, folded away unless Dual is on
+                    if (pending != null) { w.addView(pending); pending = null; }
+                    if (passenger == null) { passenger = Panels.vertical(c); w.addView(passenger); }
+                    passenger.addView(f);
+                    continue;
+                }
                 if (SettingRow.indented(s, fld.key)) {
                     if (pending != null) { w.addView(pending); pending = null; }
                     if (limits == null) { limits = Panels.vertical(c); w.addView(limits); }
@@ -472,6 +514,15 @@ final class SettingsPanel {
                 }
             }
             if (pending != null) w.addView(pending);
+            if (passenger != null) {
+                final LinearLayout pax = passenger;
+                Motion.folded(pax, SettingRow.dualOn(e));
+                autoRefresh.put(e, () -> {
+                    Motion.unfold(pax, SettingRow.dualOn(e));
+                    TextView n = driverName.get(e);
+                    if (n != null) Motion.reword(n, rangeName(Setting.CLIMATE, "driverTemp", e));
+                });
+            }
             if (limits != null && brightness != null) {
                 final LinearLayout lim = limits, bri = brightness;
                 Motion.folded(limits, !SettingRow.hidden(s, e, HudAutoBrightness.MIN));
@@ -504,6 +555,57 @@ final class SettingsPanel {
         return w;
     }
 
+    /** The name over a slider. With Dual off there is one temperature for the cabin, so the driver's is just "Temperature". */
+    private String rangeName(Setting s, String k, Profile.Entry e) {
+        if (s == Setting.CLIMATE && k.equals("driverTemp") && !SettingRow.dualOn(e)) return Lang.t("field.driverTemp.single");
+        return Describe.words(host.car(), s, k);
+    }
+
+    /**
+     * Seat by weather (SeatByWeather), under the seat heating and ventilation it belongs with: the driver's seat heating when it is colder than a limit
+     * outside, and its ventilation when it is hotter than another. A level folds in under its limit once that is not Off. Kept in the profile.
+     */
+    private View seatWeather() {
+        final Profile p = drawn;
+        LinearLayout box = Panels.vertical(c);
+        box.setPadding(0, Kit.dp(c, 6), 0, 0);
+        TextView note = Kit.text(c, Lang.t("panel.seatweather.note"), 15, Colors.SUB, false);
+        note.setPadding(0, Kit.dp(c, 2), 0, Kit.dp(c, 4));
+        box.addView(note);
+        box.addView(weatherRule(Lang.t("panel.seatweather.heat"), SeatByWeather.HEAT_BELOW, p.seatHeatBelow, p.seatHeatLevel,
+                (limit, level) -> host.change(x -> { x.seatHeatBelow = limit; x.seatHeatLevel = level; })));
+        box.addView(weatherRule(Lang.t("panel.seatweather.vent"), SeatByWeather.VENT_ABOVE, p.seatVentAbove, p.seatVentLevel,
+                (limit, level) -> host.change(x -> { x.seatVentAbove = limit; x.seatVentLevel = level; })));
+        return box;
+    }
+
+    private interface Rule { void set(int limit, String level); }
+
+    private View weatherRule(String label, final int[] limits, int limit, String level, final Rule save) {
+        final int[] limitNow = {limit};
+        final String[] levelNow = {level};
+        String[] words = new String[limits.length];
+        int sel = 0;
+        for (int i = 0; i < limits.length; i++) {
+            words[i] = limits[i] == 0 ? Lang.t("panel.seatweather.off") : limits[i] + "\u00b0";
+            if (limits[i] == limit) sel = i;
+        }
+        LinearLayout rule = Panels.vertical(c);
+        final View levelRow = Panels.field(c, Lang.t("panel.seatweather.level"), Ui.segmented(c,
+                new String[]{Lang.t("panel.seatweather.low"), Lang.t("panel.seatweather.high")}, SeatByWeather.HIGH.equals(level) ? 1 : 0, i -> {
+                    levelNow[0] = i == 1 ? SeatByWeather.HIGH : SeatByWeather.LOW;
+                    save.set(limitNow[0], levelNow[0]);
+                }));
+        Motion.folded(levelRow, limit != 0);
+        rule.addView(Panels.field(c, label, Ui.segmented(c, words, sel, i -> {
+            limitNow[0] = limits[i];
+            save.set(limitNow[0], levelNow[0]);
+            Motion.unfold(levelRow, limitNow[0] != 0);
+        })));
+        rule.addView(levelRow);
+        return rule;
+    }
+
     /** A choice field's options as the driver reads them. */
     private static String[] worded(String[] values) {
         String[] words = new String[values.length];
@@ -519,7 +621,7 @@ final class SettingsPanel {
             case SWITCH: {
                 boolean on = Boolean.TRUE.equals(v);
                 if (k.equals("on")) return choiceField("", e, k, "On", "Off", s.fields.length > 1, on);   // a switch with more under it folds the rest away   // no label: the setting's own row above already names it
-                return boolField(Describe.words(host.car(), s, k), null, e, k, on);
+                return boolField(Describe.words(host.car(), s, k), null, e, k, on, SettingRow.inverted(s, k));
             }
             case RANGE: {
                 final int lo = f.min, hi = f.max;
@@ -527,7 +629,9 @@ final class SettingsPanel {
                 LinearLayout box = Panels.vertical(c);
                 LinearLayout top = new LinearLayout(c);
                 top.setGravity(Gravity.CENTER_VERTICAL);
-                top.addView(Kit.text(c, Describe.words(host.car(), s, k), 17, Colors.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
+                final TextView name = Kit.text(c, rangeName(s, k, e), 17, Colors.TEXT, false);
+                top.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+                if (s == Setting.CLIMATE && k.equals("driverTemp")) driverName.put(e, name);
                 final TextView val = Kit.text(c, f.show(now), 19, Colors.ACCENT_TEXT, true);
                 top.addView(val);
                 box.addView(top);
@@ -551,7 +655,7 @@ final class SettingsPanel {
                 int sel = 0;
                 int total = 0;
                 for (int i = 0; i < choices.length; i++) { if (choices[i].equals(String.valueOf(v))) sel = i; total += choices[i].length(); }
-                if (choices.length <= 4 && total <= 26) {
+                if (choices.length <= 6 && total <= 46) {
                     return Panels.field(c, Describe.words(host.car(), s, k), Ui.segmented(c, worded(choices), sel, i -> {
                         if (SettingRow.switchesOff(e, s.key, k, choices[i])) { saveValue(e, k, choices[i]); reflow(e); }   // the other control moves to Off
                         else changed(e, k, choices[i]);
@@ -587,6 +691,11 @@ final class SettingsPanel {
     }
 
     private View boolField(String label, String sub, final Profile.Entry e, final String k, boolean current) {
+        return boolField(label, sub, e, k, current, false);
+    }
+
+    /** {@code inverted}: the switch reads the opposite of what is stored (Dual is stored as "sync"). */
+    private View boolField(String label, String sub, final Profile.Entry e, final String k, boolean current, final boolean inverted) {
         LinearLayout f = new LinearLayout(c);
         f.setGravity(Gravity.CENTER_VERTICAL);
         f.setMinimumHeight(Kit.dp(c, 56));
@@ -594,10 +703,10 @@ final class SettingsPanel {
         t.addView(Kit.text(c, label, 17, Colors.TEXT, false));
         if (sub != null) t.addView(Kit.text(c, sub, 14, Colors.SUB, false));
         f.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        final Toggle tg = Panels.toggle(c, label, current, on -> {
-            if (!k.equals(HudAutoBrightness.ON)) { changed(e, k, on); return; }
-            saveValue(e, k, on);
-            if (autoRefresh.containsKey(e)) autoRefresh.get(e).run(); else reflow(e);   // it moves Minimum and Maximum in and out and greys Brightness
+        final Toggle tg = Panels.toggle(c, label, inverted ? !current : current, on -> {
+            if (!k.equals(HudAutoBrightness.ON) && !inverted) { changed(e, k, on); return; }
+            saveValue(e, k, inverted ? !on : on);
+            if (autoRefresh.containsKey(e)) { autoRefresh.get(e).run(); if (inverted) { Runnable r = summaryRefresh.get(e); if (r != null) r.run(); } } else reflow(e);   // it moves Minimum and Maximum in and out and greys Brightness
         });
         f.addView(tg, new LinearLayout.LayoutParams(Kit.dp(c, Toggle.WIDTH_DP), Kit.dp(c, Toggle.HEIGHT_DP)));
         f.setClickable(true);
@@ -657,6 +766,12 @@ final class SettingsPanel {
         box.addView(choiceField(label, e, onKey, Lang.t("common.on"), Lang.t("common.off"), true));
         if (Boolean.TRUE.equals(e.config.get(onKey))) {
             final String[] styles = Setting.AMBIENT.field(styleKey).choices;
+            int total = 0, sel = 0;
+            for (int i = 0; i < styles.length; i++) { total += styles[i].length(); if (styles[i].equals(String.valueOf(e.config.get(styleKey)))) sel = i; }
+            if (styles.length <= 3 && total <= 46) {   // few and short enough for one row: shown, not hidden behind a tap
+                box.addView(Panels.field(c, Lang.t("panel.style"), Ui.segmented(c, worded(styles), sel, i -> changed(e, styleKey, styles[i]))));
+                return box;
+            }
             box.addView(Panels.field(c, Lang.t("panel.style"), Controls.small(c, ButtonSpec.Role.SECONDARY, Lang.value(String.valueOf(e.config.get(styleKey))) + "  ▾", x ->
                     host.choose(Lang.t("panel.style.title", label), worded(styles), w -> { saveValue(e, styleKey, styles[w]); reflow(e); }))));
         }

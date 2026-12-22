@@ -135,9 +135,8 @@ public class SettingSchemaTest {
                 && Setting.SUNSHADE.field("position").min == 0 && Setting.SUNSHADE.field("position").max == 100, "ranges: climate and sunshade");
 
         // traits that used to be separate lists
-        Set<Setting> last = EnumSet.noneOf(Setting.class), ro = EnumSet.noneOf(Setting.class), mv = EnumSet.noneOf(Setting.class);
-        for (Setting s : Setting.values()) { if (s.lastUsedCapable) last.add(s); if (s.readOnlySaved) ro.add(s); if (s.movement) mv.add(s); }
-        check(last.equals(EnumSet.of(Setting.CLIMATE, Setting.SEAT_CLIMATE, Setting.WHEEL_HEAT)), "last-used: climate, seat climate, wheel heat");
+        Set<Setting> ro = EnumSet.noneOf(Setting.class), mv = EnumSet.noneOf(Setting.class);
+        for (Setting s : Setting.values()) { if (s.readOnlySaved) ro.add(s); if (s.movement) mv.add(s); }
         check(ro.equals(EnumSet.of(Setting.SEAT_POSITION, Setting.MIRROR_POSITION)), "read-only in the editor: seat and mirror positions");
         check(mv.equals(EnumSet.of(Setting.SEAT_POSITION, Setting.MIRROR_POSITION)), "movement: seat and mirrors only; the sunshade applies in any gear");
         check(Setting.SEAT_POSITION.tolerance() == 3 && Setting.SUNSHADE.tolerance() == 3 && Setting.DRIVE_MODE.tolerance() == 0,

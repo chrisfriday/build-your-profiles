@@ -4,8 +4,7 @@ import java.util.Map;
 
 /**
  * Tells the driver's change from the echo of the app's own write (see GLOSSARY, Echo window). When the car announces that a Setting changed, the
- * owner reads the Setting and asks {@link #driverChanged}; true means the driver did it on the car's own controls and "Settings last used" should
- * hear about it. No Android in it: the clock is the owner's {@link Scheduler#now()}, so it is tested on the Mac.
+ * owner reads the Setting and asks {@link #driverChanged}; true means the driver did it on the car's own controls. No Android in it: the clock is the owner's {@link Scheduler#now()}, so it is tested on the Mac.
  *
  * THE INTERFACE: {@link #seed} the first reading, {@link #noteWrite} around every write the app makes, {@link #driverChanged} for each later reading.
  * Not thread-safe by itself; the owners call it from the thread that reads the car, and noteWrite from the writer's (both fields are volatile).

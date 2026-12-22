@@ -29,6 +29,8 @@ public final class LoadFlow {
          * leaves off once {@code stillWanted} is false: a newer load, Guest or an Undo has taken over.
          */
         void preferPhone(Profile p, BooleanSupplier stillWanted);
+        /** Turn the driver's seat heating or ventilation on from the outside temperature, if this profile has a rule for it (SeatByWeather). Runs off the calling thread. */
+        default void seatByWeather(Profile p) {}
         /** Switch automatic HUD brightness, the app's own choice, off. @return true when it was on */
         boolean stopHudAuto();
         /** Switch it on again, for an Undo. */
@@ -86,6 +88,7 @@ public final class LoadFlow {
         latest = first = r;   // before anything is told: a screen drawn again reads this load
         effects.loadedChanged();
         effects.closePickers();
+        effects.seatByWeather(p);
         if (p.phoneMac != null && (p.phoneConnect || p.phoneCarPlay)) {
             final int gen = generation;
             effects.preferPhone(p, () -> gen == generation);

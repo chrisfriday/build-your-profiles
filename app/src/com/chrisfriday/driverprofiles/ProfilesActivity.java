@@ -31,7 +31,6 @@ import com.chrisfriday.driverprofiles.profiles.CarBackend;
 import com.chrisfriday.driverprofiles.profiles.CardSwitch;
 import com.chrisfriday.driverprofiles.profiles.CarState;
 import com.chrisfriday.driverprofiles.profiles.FakeCarBackend;
-import com.chrisfriday.driverprofiles.profiles.LastUsedRecorder;
 import com.chrisfriday.driverprofiles.profiles.HomeText;
 import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.PhonePick;
@@ -101,7 +100,6 @@ public class ProfilesActivity extends Activity implements ScreenHost {
             @Override public long now() { return Cars.now(); }
         });
         loader = Cars.loader(this);
-        Cars.startRecording(this);
         Cars.startup(this);
         int imported = Photos.importStaged(this);
         if (imported > 0) toast(imported == 1 ? Lang.t("photos.imported.one") : Lang.t("photos.imported.many", imported));

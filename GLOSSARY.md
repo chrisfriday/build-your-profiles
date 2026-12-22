@@ -69,7 +69,7 @@ One field of a Setting together with the car call that carries it, such as the d
 _Avoid_: Sub-setting
 
 **Capture**:
-Reading a Setting's current value from the car into a Profile. The first time a Setting is ticked it starts from what the car has now; saving one explicitly stores exactly what the car has now and stops "apply whatever was last used".
+Reading a Setting's current value from the car into a Profile. The first time a Setting is ticked it starts from what the car has now; saving one explicitly stores exactly what the car has now.
 _Avoid_: Save car's state, snapshot
 
 **Axis**:
@@ -129,7 +129,7 @@ A photo pushed into the staging folder with adb. The app gives it to the Profile
 _Avoid_: Imported photo
 
 **Echo window**:
-The time after the app's own write to a Setting during which a change the car reports is taken as the echo of that write, not the driver's doing on the car's own controls. Seat ventilation's is 6 s (its write goes through the setting service), climate's 3 s. Outside it, a changed reading is the driver's and "Settings last used" hears about it.
+The time after the app's own write to a Setting during which a change the car reports is taken as the echo of that write, not the driver's doing on the car's own controls. Seat ventilation's is 6 s (its write goes through the setting service), climate's 3 s. Outside it, a changed reading is the driver's.
 _Avoid_: Debounce (that is the 700 ms wait after a burst of car announcements, a separate thing), cooldown
 
 **Alert round**:
