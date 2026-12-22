@@ -174,9 +174,13 @@ final class SettingsPanel {
      * position and offer to turn it off. Either answer goes on with {@code then}.
      */
     private void adviseAutoSeat(final Runnable then) {
-        if (!AutoSeatAdvice.advise(host.car())) { then.run(); return; }
+        if (!AutoSeatAdvice.advise(host.car(), drawn)) { then.run(); return; }
         host.ask(Lang.t("panel.autoseat.title"), Lang.t("panel.autoseat.body"), Lang.t("panel.autoseat.off"), Lang.t("panel.autoseat.keep"), () -> {
-            host.toast(Lang.t(AutoSeatAdvice.turnOff(host.car()) ? "panel.autoseat.done" : "panel.autoseat.fail"));
+            boolean off = AutoSeatAdvice.turnOff(host.car());
+            host.change(AutoSeatAdvice::keepOff);   // or this profile's next load would switch it on again
+            host.toast(Lang.t(off ? "panel.autoseat.done" : "panel.autoseat.fail"));
+            Profile.Entry easy = drawn.settings.get(Setting.EASY_ENTRY.key);
+            if (easy != null && easy.ticked) reflow(easy);   // its own row, if it is on the screen, says so
             then.run();
         }, then);
     }
@@ -242,7 +246,7 @@ final class SettingsPanel {
         if (enter && trail != null) grow(trail);
         row.setBackground(Panels.pressed(Ui.mix(e.ticked ? tint() : Colors.CARD, Colors.TEXT, 0.08f)));
         row.setOnClickListener(v -> toggleTick(slot, p, key, s, label));
-        row.setContentDescription(label + (e.ticked ? ", ticked" : ", not ticked"));
+        row.setContentDescription(label + ", " + Lang.t(e.ticked ? "panel.row.ticked" : "panel.row.unticked"));
         summaryRefresh.put(e, () -> sub.setText(Describe.summary(host.car(), s, e)));
         reflowers.put(e, () -> reflowRow(slot, p, key, label, s));
         if (e.ticked) {
@@ -620,7 +624,7 @@ final class SettingsPanel {
         switch (f.kind) {
             case SWITCH: {
                 boolean on = Boolean.TRUE.equals(v);
-                if (k.equals("on")) return choiceField("", e, k, "On", "Off", s.fields.length > 1, on);   // a switch with more under it folds the rest away   // no label: the setting's own row above already names it
+                if (k.equals("on")) return choiceField("", e, k, Lang.t("common.on"), Lang.t("common.off"), s.fields.length > 1, on);   // a switch with more under it folds the rest away   // no label: the setting's own row above already names it
                 return boolField(Describe.words(host.car(), s, k), null, e, k, on, SettingRow.inverted(s, k));
             }
             case RANGE: {
@@ -643,8 +647,8 @@ final class SettingsPanel {
                 box.addView(sb, new LinearLayout.LayoutParams(-1, Kit.dp(c, 48)));
                 if (f.lowEnd != null) {   // a position with no scale on the car's own screen: the ends are words, not numbers
                     LinearLayout ends = new LinearLayout(c);
-                    ends.addView(Kit.text(c, f.lowEnd, 15, Colors.SUB, false), new LinearLayout.LayoutParams(0, -2, 1f));
-                    ends.addView(Kit.text(c, f.highEnd, 15, Colors.SUB, false));
+                    ends.addView(Kit.text(c, Lang.t(f.lowEnd), 15, Colors.SUB, false), new LinearLayout.LayoutParams(0, -2, 1f));
+                    ends.addView(Kit.text(c, Lang.t(f.highEnd), 15, Colors.SUB, false));
                     box.addView(ends);
                 }
                 box.setPadding(0, Kit.dp(c, 6), 0, Kit.dp(c, 4));

@@ -67,7 +67,7 @@ final class Cars {
                 default:
                     final Context svc = c.getApplicationContext();
                     car = new BydCarBackend(svc, link, new com.chrisfriday.driverprofiles.profiles.DriveRequests() {   // the service holds the car's connection: ask it
-                        @Override public void alert(Setting s, boolean off) { ProfileService.requestAlert(svc, s, off); }
+                        @Override public void alert(Setting s, boolean off, String mode) { ProfileService.requestAlert(svc, s, off, mode); }
                         @Override public void seat(boolean driver, int level) { ProfileService.requestSeat(svc, driver, level); }
                         @Override public void ensureService() { ProfileService.sync(svc); }
                     });
@@ -107,7 +107,7 @@ final class Cars {
     static synchronized ProfileStore store(Context c) {
         if (store == null) {
             try {
-                store = new ProfileStore(new File(c.getFilesDir(), "profiles"));
+                store = new ProfileStore(new File(c.getFilesDir(), "profiles"), line -> Log.w(TAG, line));
                 store.migrateLegacy(legacy(c.getApplicationContext()));
             } catch (IOException e) {
                 throw new IllegalStateException("profile storage unusable: " + e, e);
@@ -136,6 +136,10 @@ final class Cars {
 
     /** A problem came in after a Load was shown: its bubble again (placed by {@link Bubbles}), and the Drivers screen keeps saying it. */
     private static void showLate(Context c, ProfileLoader.Result r) {
+        if (loadFlow(c).busy()) {   // asked again when it is done: waiting for it here would freeze the screen
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> showLate(c, r), 250);
+            return;
+        }
         if (r != lastResult(c)) return;   // a newer Load has replaced it, or the validation tool made it
         Bubbles.late(c, r);
         if (ProfilesActivity.front != null) ProfilesActivity.front.loadedChanged();
@@ -351,7 +355,7 @@ final class Cars {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    // ---- 7.3 last-used recording ------------------------------------------------------------
+    // ---- the one-time upgrade from the single-driver app ---------------------------------------
 
     private static ProfileStore.LegacySettings legacy(final Context c) {
         return new ProfileStore.LegacySettings() {

@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 /**
  * An Alert round (see GLOSSARY): switching a set of Alerts off, or putting them back (Restore), once, and then finding out what really happened.
- * It acts on each Alert, reads the car again at +1.2 s and acts once more on any non-DMS Alert that is still wrong (the first write can go out
+ * It acts on each Alert, reads the car again at +1.2 s and acts once more on any non-DMS Alert that is still wrong, lane assist in another mode than the one chosen included (the first write can go out
  * before the car's service is bound), and at +2.6 s reads the final state and calls back with one outcome per Alert. Nothing keeps an Alert that way
  * afterwards; that is AlertTick's job at a Drive start. Driver monitoring is written through its own service, which may not be bound yet: such a
  * write waits and is sent, once, by {@link #dmsConnected}.
@@ -49,19 +49,19 @@ public final class AlertRound {
 
     private int stateOf(Setting s) { return Alerts.state(s, state.readings); }
 
-    /** An empty set answers at once and touches nothing. {@code kill} true = switch off, false = Restore. */
-    public void run(final List<Setting> set, final boolean kill, String why, final Done done) {
+    /** An empty set answers at once and touches nothing. {@code kill} true = switch off, false = Restore, with lane assist in {@code mode} when one was chosen ({@link Alerts#modeOn}; null = as it was). */
+    public void run(final List<Setting> set, final boolean kill, final String mode, String why, final Done done) {
         if (set.isEmpty()) {
             done.finished(new ArrayList<Outcome>());
             return;
         }
-        log.accept((kill ? "kill " : "restore ") + set + " (" + why + ")");
+        log.accept((kill ? "kill " : "restore ") + set + (mode == null ? "" : " " + mode) + " (" + why + ")");
         if (!car.ready()) car.connect();
         else alertTick.readAlerts();
         final Map<Setting, Integer> before = new HashMap<>();
         for (Setting n : set) before.put(n, stateOf(n));
         final Set<Setting> sent = EnumSet.noneOf(Setting.class);   // switched off by the first write, so already remembered as they were
-        for (Setting n : set) if (act(n, kill, false)) sent.add(n);
+        for (Setting n : set) if (act(n, kill, mode, false)) sent.add(n);
         scheduler.after(RETRY_MS, new Runnable() {
             @Override public void run() {
                 if (car.dmsReady()) car.queryDms();
@@ -69,8 +69,8 @@ public final class AlertRound {
                 alertTick.readAlerts();
                 boolean again = false;   // the first write could not go out yet: DMS is never tried twice
                 for (Setting n : set) {
-                    if (n != Setting.ADAS_DMS && stateOf(n) == (kill ? Alerts.ON : Alerts.OFF)) {
-                        act(n, kill, sent.contains(n));
+                    if (n != Setting.ADAS_DMS && wrong(n, kill, mode)) {
+                        act(n, kill, mode, sent.contains(n));
                         again = true;
                     }
                 }
@@ -86,6 +86,13 @@ public final class AlertRound {
         });
     }
 
+    /** The car reads this Alert as something other than what was asked. Not read (or not fitted) is not wrong. */
+    private boolean wrong(Setting n, boolean kill, String mode) {
+        int st = stateOf(n);
+        if (kill) return st == Alerts.ON;
+        return st == Alerts.OFF || (st == Alerts.ON && n == Setting.ADAS_LANE && mode != null && !mode.equals(Alerts.laneMode(state.readings)));
+    }
+
     /** Driver monitoring's service has bound: send the write that was waiting, once, and ask for its switches. */
     public void dmsConnected() {
         if (pendingDms >= 0) {
@@ -99,7 +106,7 @@ public final class AlertRound {
      * Send one Alert's switch-off or Restore. {@code again}: a switch-off already went out in this round, so what is remembered stays (by now half of
      * the chime may be off). @return true when a switch-off of a non-DMS Alert was sent
      */
-    private boolean act(Setting n, boolean kill, boolean again) {
+    private boolean act(Setting n, boolean kill, String mode, boolean again) {
         if (n == Setting.ADAS_DMS) {
             if (!kill) {
                 if (!alertSwitch.restore(n)) {
@@ -114,7 +121,7 @@ public final class AlertRound {
             }
         } else if (car.ready()) {
             if (kill) return again ? alertSwitch.kill(n) : alertSwitch.killAndRemember(n);
-            alertSwitch.restore(n);
+            alertSwitch.restore(n, mode);
         }
         return false;
     }

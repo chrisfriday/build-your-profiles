@@ -28,6 +28,7 @@ import com.chrisfriday.driverprofiles.profiles.AlertSwitch;
 import com.chrisfriday.driverprofiles.profiles.AlertTick;
 import com.chrisfriday.driverprofiles.profiles.Alerts;
 import com.chrisfriday.driverprofiles.profiles.DriveStart;
+import com.chrisfriday.driverprofiles.profiles.EventReads;
 import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.Profile;
 import com.chrisfriday.driverprofiles.profiles.Scheduler;
@@ -114,10 +115,6 @@ public class ProfileService extends Service implements DmsClient.Listener {
         @Override
         public void onReceive(Context c, Intent i) {
             Log.w(TAG, "wake event " + i.getAction());
-            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
-                driveStart.onScreenOff();
-                return;
-            }
             Cars.startup(c).onScreenWake();   // the screen woke: a driver may have just arrived (spec 8.2)
             checkHelperLater(20_000);
             h.post(new Runnable() {
@@ -137,7 +134,8 @@ public class ProfileService extends Service implements DmsClient.Listener {
         @Override
         public void run() {
             tick();
-            long next = SystemClock.elapsedRealtime() < fastUntil ? FAST_POLL_MS : SLOW_POLL_MS;
+            boolean off = Cars.car(ProfileService.this).state().power == CarState.Power.OFF;   // a switch-on must be seen soon
+            long next = off || SystemClock.elapsedRealtime() < fastUntil ? FAST_POLL_MS : SLOW_POLL_MS;
             h.postDelayed(this, next);
         }
     };
@@ -177,15 +175,8 @@ public class ProfileService extends Service implements DmsClient.Listener {
         alertTick = new AlertTick(alertCar, driveStart, Cars.link.alerts, alertSwitch, () -> Cars.active(this), alertScheduler,
                 line -> Log.w(TAG, line), System::currentTimeMillis);
         alertRound = new AlertRound(alertCar, alertSwitch, alertTick, Cars.link.alerts, alertScheduler, line -> Log.w(TAG, line));
-        adas.setEventTap(new AdasClient.EventTap() {   // the car says something changed: read it now (coalesced), instead of waiting up to a minute
-            private long last;
-            @Override public void onCarEvent() {
-                long now = SystemClock.elapsedRealtime();
-                if (now - last < 1_000) return;
-                last = now;
-                h.post(new Runnable() { @Override public void run() { Log.w(TAG, "car event -> reading now"); alertCar.readCarState(); } });
-            }
-        });
+        final EventReads eventReads = new EventReads(alertScheduler, () -> { Log.w(TAG, "car event -> reading now"); alertCar.readCarState(); });
+        adas.setEventTap(eventReads::onEvent);   // the car says something changed: read it now, instead of waiting up to a minute
         hudAuto = new HudAutoTick(new HudAutoPort(Cars.settings(this), () -> Cars.car(this).state().power == CarState.Power.ON,
                 () -> Cars.car(this).capability(Setting.HUD), () -> adas.probeRead("sensor", "getLightIntensity"), SystemClock::elapsedRealtime, line -> Log.w(TAG, line)));
         h.postDelayed(new Runnable() {
@@ -199,7 +190,6 @@ public class ProfileService extends Service implements DmsClient.Listener {
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
-        f.addAction(Intent.ACTION_SCREEN_OFF);
         registerReceiver(wake, f);
 
 
@@ -268,6 +258,7 @@ public class ProfileService extends Service implements DmsClient.Listener {
         h.post(new Runnable() {
             @Override
             public void run() {
+                h.removeCallbacks(poll);   // a start just before this one may have set it going already: one loop, never two
                 polling = true;
                 opened();
                 poll.run();
@@ -291,9 +282,9 @@ public class ProfileService extends Service implements DmsClient.Listener {
         return DriveStart.wantedOff(Cars.active(c), alert);
     }
 
-    /** Switch an alert off (true) or back to how it was (false), once. Nothing keeps it that way afterwards. */
-    static void requestAlert(Context c, Setting s, boolean off) {
-        driveStart.requestAlert(s, off, SystemClock.elapsedRealtime());
+    /** Switch an alert off (true) or back on (false), in {@code mode} (lane assist) or as it was (null), once. Nothing keeps it that way afterwards. */
+    static void requestAlert(Context c, Setting s, boolean off, String mode) {
+        driveStart.requestAlert(s, off, mode, SystemClock.elapsedRealtime());
         wake(c);
     }
 
@@ -315,7 +306,7 @@ public class ProfileService extends Service implements DmsClient.Listener {
             } else {
                 List<Setting> one = new ArrayList<>();
                 one.add(a.setting);
-                apply(one, a.type == DriveStart.Action.Type.ALERT_OFF, "profile");
+                apply(one, a.type == DriveStart.Action.Type.ALERT_OFF, a.mode, "profile");
             }
         }
     }
@@ -375,11 +366,11 @@ public class ProfileService extends Service implements DmsClient.Listener {
      * Switch a set of alerts off (kill = true) or back on (false), once, then read the car back and report what really happened
      * (an Alert round). An empty set answers straight away.
      */
-    private void apply(final List<Setting> set, final boolean kill, final String why) {
+    private void apply(final List<Setting> set, final boolean kill, final String mode, final String why) {
         h.post(new Runnable() {
             @Override
             public void run() {
-                alertRound.run(set, kill, why, new AlertRound.Done() {
+                alertRound.run(set, kill, mode, why, new AlertRound.Done() {
                     @Override public void finished(List<AlertRound.Outcome> outcomes) { report(outcomes, kill); }
                 });
             }

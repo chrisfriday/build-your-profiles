@@ -134,9 +134,9 @@ final class Codes {
             Map<String, Integer> cb = new java.util.TreeMap<>();
             try { cb.putAll(strip(DexConsts.read(jar, CABIN_CB_STUB))); cb.putAll(strip(DexConsts.read(jar, BODY_CB_STUB))); }
             catch (Throwable t) { Log.w(DmsClient.TAG, "codes: no callback interfaces in this jar (events fall back to polling): " + t); }
-            try { cb.putAll(strip(DexConsts.read(jar, HVAC_CB_STUB))); }   // onHvacStateChanged: "settings last used" for climate
+            try { cb.putAll(strip(DexConsts.read(jar, HVAC_CB_STUB))); }   // onHvacStateChanged: the driver changed the climate
             catch (Throwable t) { Log.w(DmsClient.TAG, "codes: no callback interfaces in this jar (events fall back to polling): " + t); }
-            try { cb.putAll(strip(DexConsts.read(jar, SETTING_CB_STUB))); }   // onSettingStateChanged: "settings last used" for seat heating
+            try { cb.putAll(strip(DexConsts.read(jar, SETTING_CB_STUB))); }   // onSettingStateChanged: the driver changed the seat heating
             catch (Throwable t) { Log.w(DmsClient.TAG, "codes: no setting callback in this jar: " + t); }
             try { cb.putAll(strip(DexConsts.read(jar, ASSIST_CB_STUB))); }    // onCarAssistStateChanged: the Car probe's digital key events
             catch (Throwable t) { Log.w(DmsClient.TAG, "codes: no assist callback in this jar: " + t); }

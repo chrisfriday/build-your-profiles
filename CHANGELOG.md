@@ -2,6 +2,25 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.4
+
+- **The floating picker shows at every switch-on.** It no longer skips the picker when the car is already out of Park or in a special mode, and driving off no longer closes it. It hides while the car is in Reverse and comes back after.
+- **A switch-on is noticed sooner.** While the car reads as off, the app reads it every 10 seconds.
+- **The picker is no longer lost when the screen wakes before the car is on.** That early check used to count as having asked, so a switch-on in the next two minutes was passed over.
+- **Lane assist set to Alert is warning only.** The app used to put lane assist back in its last mode, or in Both, whichever of Alert and Assist the profile said. Assist now keeps the car's own steering mode.
+- **One damaged profile file no longer takes the others with it.** It is set aside and kept, and the other drivers still work.
+- **Seat ventilation you turn off stays off.** Turning the screen off and on during a drive used to send the profile's level again.
+- **Two quick changes in the car are both noticed.** The second one could be missed for up to a minute.
+- **A reading the car fails to give no longer hides a change.** Switching off, changing gear, unlocking or opening the door across one failed reading is still noticed.
+- **The app opens while a slow load is running.** The screen used to wait for the load to finish.
+- **Automatic Driver Seat stays off.** Turning it off when the app offers to also turns it off in the profile, which used to switch it on again at the next load. The offer now also comes when only the profile has it on.
+- **Seat ventilation that has not been read yet is no longer taken as off.** Seat by weather and Undo wait for a real answer.
+- **Turning recirculation off is offered for saving**, also with Auto Internal Circulation upon Parking on. The car only ever turns it on by itself.
+- **Saving a change or the current settings keeps a value the car could not give at that moment.**
+- **A seat or mirror move is no longer cut short by the one before it.**
+- **A skipped re-check stays on the list.** After a car software update, skipping a setting in Check settings used to mark it as checked on the new software.
+- **More of the app can be translated.** The photo messages, the sunshade's Open and Closed and a few labels are now in the language file.
+
 ## 1.0.3
 
 - **Seat by weather is part of the load.** Undo now turns the seat off again. A car that connects a few seconds late still gets the seat. A refused seat is named in the Loaded bubble, and a special mode that has the seat is left to it. A car with only seat heating or only ventilation can use the rule.
@@ -11,7 +30,7 @@ Notable changes to the app, newest first. Version numbers follow `versionName` i
 ## 1.0.2
 
 - **New app icon.** Three driver cards behind a car, on a deep blue.
-- **CarPlay follows a phone after you set off.** Moving CarPlay to a profile's phone no longer stops when the car starts moving. A request already sent finishes, and the wait for the phone to join carries on. It still stops if a newer load, Guest or an Undo takes over. Before, about a quarter of the loads in one car's log ended with CarPlay left where it was because the car had set off within seconds.
+- **CarPlay follows a phone after you set off.** Moving CarPlay to a profile's phone no longer stops when the car starts moving. A request already sent finishes, and the wait for the phone to join carries on. It still stops if a newer load, Guest or an Undo takes over.
 
 ## 1.0.1
 

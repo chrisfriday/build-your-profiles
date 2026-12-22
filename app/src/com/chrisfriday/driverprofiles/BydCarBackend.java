@@ -68,7 +68,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
         return ungatedCapability(s);
     }
 
-    /** True for the driver-assistance settings: the app can only switch them off once or put them back as they were (DriveRequests), never choose a mode. */
+    /** True for the driver-assistance settings: the app switches them off once or puts them back (DriveRequests), so only Off is a value to test. */
     @Override public synchronized boolean offOnly(Setting s) { return Alerts.is(s); }
 
     @Override public com.chrisfriday.driverprofiles.profiles.SettingFacts facts(Setting s) { return com.chrisfriday.driverprofiles.profiles.SettingFacts.sealion(s); }
@@ -170,7 +170,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
     /** Called by the service after each reading of the car; a change from the previous reading is an event (CarEvents). */
     synchronized void onReading(CarReading cur) {
         CarReading prev = lastReading;
-        lastReading = cur;
+        lastReading = CarEvents.remember(prev, cur);   // a value the car did not give this time is compared from the last one it did
         if (prev == null || prev.memSlot != cur.memSlot) android.util.Log.w(Cars.TAG, "memory-slot state (raw, meaning unknown): " + cur.memSlot);
         if (prev == null || prev.power != cur.power || prev.gear != cur.gear || prev.lock != cur.lock || prev.doorLF != cur.doorLF || prev.doorRF != cur.doorRF || (prev.speed < 1) != (cur.speed < 1))
             android.util.Log.w(Cars.TAG, "car reading: power " + cur.power + " gear " + cur.gear + " speed " + cur.speed + " lock " + cur.lock + " doors LF " + cur.doorLF + " RF " + cur.doorRF + " (driver on the " + (Cars.driverRight(app) ? "right" : "left") + ")");
@@ -185,8 +185,6 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
         @Override public Setting setting() { return Setting.SEAT_CLIMATE; }
 
         @Override public boolean isSupported() { return true; }
-
-        private String name(int level) { return SeatFans.name(level); }
 
         private int level(Object v) { return SeatFans.level(v); }
 
@@ -204,19 +202,17 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             return read(false);
         }
 
-        /** {@code live}: ask the car now for the ventilation too, instead of the service's last poll (a callback needs the present). */
+        /** {@code live}: ask the car now for the ventilation too, instead of the service's last poll (a callback needs the present). Not polled yet: asked now as well. */
         private Map<String, Object> read(boolean live) {
-            Map<String, Object> m = new LinkedHashMap<>();
             AdasClient a = client();
-            int dh = a == null ? -1 : SeatHeatWire.state(a::raw, true), ph = a == null ? -1 : SeatHeatWire.state(a::raw, false);
-            if (dh > 0) m.put("driverHeat", SeatHeatWire.name(dh));
-            m.put("driverVent", name(live && a != null ? a.seatFan(true) : link.alerts.seatDriver));
-            if (ph > 0) m.put("passengerHeat", SeatHeatWire.name(ph));
-            m.put("passengerVent", name(live && a != null ? a.seatFan(false) : link.alerts.seatPass));
-            return m;
+            int dv = link.alerts.seatDriver, pv = link.alerts.seatPass;
+            if (a == null) return SeatFans.reading(-1, dv, -1, pv);
+            if (live || dv < 0) dv = a.seatFan(true);
+            if (live || pv < 0) pv = a.seatFan(false);
+            return SeatFans.reading(SeatFans.fromRead(SeatHeatWire.state(a::raw, true)), dv, SeatFans.fromRead(SeatHeatWire.state(a::raw, false)), pv);
         }
 
-        // "Settings last used" for seat heating and ventilation: the setting service announces changes the way hvac does
+        // A change made on the car: the setting service announces it the way hvac does
         // (ISettingAdapterCallback.onSettingStateChanged, the packet has the seat heating / ventilating fields), so, as for
         // climate, a moment after a burst we read the seats and report a change that is not this app's own write (6 s: the
         // ventilation goes through the service). The ids and which packet field carries which seat were NOT read from a car.

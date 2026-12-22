@@ -91,7 +91,7 @@ public final class ChangeDetector {
         }
         Map<String, Object> climate = now.get(Setting.CLIMATE);
         Object savedRecirc = p.settings.get(Setting.CLIMATE.key) == null ? null : p.settings.get(Setting.CLIMATE.key).config.get("recirculation");
-        if (climate != null && savedRecirc != null && parkingRecirculationOn(car)) {   // see below: the car turned it on itself when it was parked
+        if (climate != null && savedRecirc != null && Boolean.TRUE.equals(climate.get("recirculation")) && parkingRecirculationOn(car)) {   // see below: the car turned it on itself when it was parked. It never turns it off, so off is the driver's
             climate = new LinkedHashMap<>(climate);
             climate.put("recirculation", savedRecirc);
             now.put(Setting.CLIMATE, climate);
@@ -165,7 +165,7 @@ public final class ChangeDetector {
      * @param now current readings, keyed by setting (only the ones the car supports and could read)
      * @param movementPending the loader still has seat/mirror moves queued, so the car hasn't caught
      *        up with the profile yet and a difference means nothing
-     * @return a prompt to show, or null. Settings in "last used" mode are skipped (they save themselves). While this driver has a question unanswered,
+     * @return a prompt to show, or null. Settings set by the weather are skipped. While this driver has a question unanswered,
      *         the new one holds all of it that still differs as well as what has happened since, with the driver's ticks where nothing changed; if
      *         nothing differs any more, null and nothing waits.
      */
@@ -212,9 +212,9 @@ public final class ChangeDetector {
             for (Change c : pr.changes) {
                 if (!chosen.contains(c.setting)) continue;
                 Profile.Entry e = saved.entry(c.setting.key);
-                Object kept = c.setting == Setting.HUD && !c.current.containsKey("brightness") ? e.config.get("brightness") : null;   // Auto owns it: leave the saved one
-                e.config = new LinkedHashMap<>(c.current);
-                if (kept != null) e.config.put("brightness", kept);
+                Map<String, Object> next = new LinkedHashMap<>(e.config);   // a part the car could not give, or that Auto owns (the HUD's brightness), stays as saved
+                next.putAll(c.current);
+                e.config = next;
             }
         });
     }

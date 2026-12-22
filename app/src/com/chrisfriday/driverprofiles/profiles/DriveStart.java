@@ -49,16 +49,20 @@ public final class DriveStart {
         public final Setting setting;   // the alert; null for SEAT_FAN
         public final boolean driver;    // SEAT_FAN: the driver's seat (else the passenger's)
         public final int level;         // SEAT_FAN: FAN_*
+        public final String mode;       // ALERT_RESTORE: the mode lane assist goes on in (Alerts.modeOn), or null for as it was
 
-        private Action(Type type, Setting setting, boolean driver, int level) {
+        private Action(Type type, Setting setting, boolean driver, int level) { this(type, setting, driver, level, null); }
+
+        private Action(Type type, Setting setting, boolean driver, int level, String mode) {
             this.type = type;
             this.setting = setting;
             this.driver = driver;
             this.level = level;
+            this.mode = mode;
         }
 
         @Override public String toString() {
-            return type == Type.SEAT_FAN ? "seat " + (driver ? "driver" : "passenger") + " -> " + level : type + " " + setting.key;
+            return type == Type.SEAT_FAN ? "seat " + (driver ? "driver" : "passenger") + " -> " + level : type + " " + setting.key + (mode == null ? "" : " " + mode);
         }
     }
 
@@ -75,16 +79,11 @@ public final class DriveStart {
         startWindowEnd = now + START_WINDOW_MS;
     }
 
-    /** The car was read as off: the next drive applies the Profile afresh. */
+    /** The car was read as off, by a poll or by its own event: the next drive applies the Profile afresh. The screen going off is not that. */
     public synchronized void onCarOff() {
         appliedAt.clear();
         seatsDone = false;
         seatTries = 0;
-    }
-
-    /** The screen went off: re-arm the seat fans for the next start (the alerts re-arm when the car reads off). */
-    public synchronized void onScreenOff() {
-        seatsDone = false;
     }
 
     /**
@@ -99,10 +98,10 @@ public final class DriveStart {
 
     // ---- requests: the Profile load, and Undo, sending a setting now ------------------------------
 
-    /** Switch an alert off now (true) or back to how it was (false). Applied, so the settle window starts. */
-    public synchronized void requestAlert(Setting s, boolean off, long now) {
+    /** Switch an alert off now (true; applied, so the settle window starts) or back on (false), in {@code mode} (lane assist) or, when that is null, as it was. */
+    public synchronized void requestAlert(Setting s, boolean off, String mode, long now) {
         if (off) appliedAt.put(s, now); else appliedAt.remove(s);
-        requests.add(new Action(off ? Action.Type.ALERT_OFF : Action.Type.ALERT_RESTORE, s, false, 0));
+        requests.add(new Action(off ? Action.Type.ALERT_OFF : Action.Type.ALERT_RESTORE, s, false, 0, off ? null : mode));
     }
 
     /** Set a seat fan now. */

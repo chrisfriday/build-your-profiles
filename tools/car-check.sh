@@ -155,7 +155,7 @@ if start > len(lines):
     start = 0
 marks, shots, unfinished, carplay, results = {}, [], {}, None, {}
 # settings taken out of the app: their old marks stay in the log but are not results
-RETIRED = {"body.tailgateheight", "cabin.welcome"}
+RETIRED = {"body.tailgateheight"}
 for line in lines[start:]:
     try:
         e = json.loads(line)

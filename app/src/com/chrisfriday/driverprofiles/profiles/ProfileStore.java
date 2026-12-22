@@ -1,6 +1,7 @@
 package com.chrisfriday.driverprofiles.profiles;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -14,7 +15,11 @@ import java.util.function.Consumer;
 
 /**
  * One JSON file per profile plus index.json (order, last used, recently used), all under one directory
- * (spec 4.3). Every write goes to a temp file then renames, so a power cut can't leave half a file.
+ * (spec 4.3). Every write goes to a temp file, onto the disk, and is then renamed, so a power cut can't leave half a file.
+ *
+ * A file that can't be understood all the same is set aside, never deleted: it is renamed to end in ".damaged", its driver is left out, and the others
+ * go on as before. Without a usable index the drivers are found again from their own files. A file from a newer app is not damaged: it stays, and
+ * reading it is an IOException.
  *
  * Outside this package a Profile is written with {@link #change}, never by saving a copy read earlier: a screen, a prompt or an upload holds its copy
  * for a while, and saving all of it would undo whatever else was saved in between.
@@ -31,9 +36,14 @@ public final class ProfileStore {
     private final List<String> recent = new ArrayList<>();
     private String lastUsed;
     private boolean migrated;
+    private final Consumer<String> warn;
 
-    public ProfileStore(File dir) throws IOException {
+    public ProfileStore(File dir) throws IOException { this(dir, line -> { }); }
+
+    /** @param warn told, in a line for the log, when a damaged file is set aside */
+    public ProfileStore(File dir, Consumer<String> warn) throws IOException {
         this.dir = dir;
+        this.warn = warn;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
         loadIndex();
     }
@@ -43,10 +53,32 @@ public final class ProfileStore {
 
     private void loadIndex() throws IOException {
         File f = indexFile();
+        if (f.exists()) {
+            String text = read(f);
+            try { takeIndex(MiniJson.parseObject(text)); return; }
+            catch (RuntimeException e) { setAside(f, e); }
+        }
+        findProfiles();
+    }
+
+    /** No usable index: list the profile files there are, oldest first. Nobody is the last used. */
+    private void findProfiles() throws IOException {
         order.clear();
         recent.clear();
-        if (!f.exists()) return;
-        Map<String, Object> m = MiniJson.parseObject(read(f));
+        lastUsed = null;
+        migrated = false;
+        File[] files = dir.listFiles((d, name) -> name.startsWith("profile-") && name.endsWith(".json"));
+        if (files == null || files.length == 0) return;   // a first start
+        java.util.Arrays.sort(files, java.util.Comparator.comparingLong(File::lastModified).thenComparing(File::getName));
+        for (File p : files) order.add(p.getName().substring("profile-".length(), p.getName().length() - ".json".length()));
+        migrated = true;
+        warn.accept("no usable index: found " + order.size() + " profiles by their files");
+        saveIndex();
+    }
+
+    private void takeIndex(Map<String, Object> m) throws IOException {
+        order.clear();
+        recent.clear();
         int schema = m.get("schema") instanceof Number ? ((Number) m.get("schema")).intValue() : 0;
         if (schema > INDEX_SCHEMA) throw new IOException("index schema " + schema + " is newer than this app");
         Object o = m.get("order");
@@ -76,7 +108,10 @@ public final class ProfileStore {
 
     public synchronized List<Profile> list() throws IOException {
         List<Profile> out = new ArrayList<>();
-        for (String id : order) out.add(get(id));
+        for (String id : new ArrayList<>(order)) {   // get() takes a damaged one out of it
+            Profile p = get(id);
+            if (p != null) out.add(p);
+        }
         return out;
     }
 
@@ -84,10 +119,36 @@ public final class ProfileStore {
 
     public synchronized boolean canAdd() { return order.size() < MAX_PROFILES; }
 
+    /** The driver's Profile, or null when there is no such driver (any more). */
     public synchronized Profile get(String id) throws IOException {
         File f = profileFile(id);
-        if (!f.exists()) return null;
-        return Profile.fromMap(MiniJson.parseObject(read(f)));
+        if (!f.exists()) { leaveOut(id); return null; }
+        String text = read(f);
+        try {
+            Map<String, Object> m = MiniJson.parseObject(text);
+            if (m.get("schema") instanceof Number && ((Number) m.get("schema")).intValue() > Profile.SCHEMA) throw new IOException(f.getName() + " is from a newer app");
+            return Profile.fromMap(m);
+        } catch (RuntimeException e) {
+            setAside(f, e);
+            leaveOut(id);
+            return null;
+        }
+    }
+
+    /** Rename a file that can't be understood, so that it is out of the way but can still be looked at. An earlier one is not written over. */
+    private void setAside(File f, RuntimeException why) throws IOException {
+        File to = new File(f.getPath() + ".damaged");
+        for (int n = 2; to.exists(); n++) to = new File(f.getPath() + ".damaged" + n);
+        Files.move(f.toPath(), to.toPath());
+        warn.accept(f.getName() + " can't be read (" + why + "), kept as " + to.getName());
+    }
+
+    /** A driver whose file is gone is on no list any more. */
+    private void leaveOut(String id) throws IOException {
+        if (!order.remove(id)) return;
+        recent.remove(id);
+        if (id.equals(lastUsed)) lastUsed = null;
+        saveIndex();
     }
 
     /**
@@ -136,7 +197,7 @@ public final class ProfileStore {
     /** Delete a profile; the last one can't be deleted. */
     public synchronized void delete(String id) throws IOException {
         if (!order.contains(id)) return;
-        if (order.size() <= 1) throw new IOException("Can't delete the last profile.");
+        if (order.size() <= 1) throw new IOException(Lang.t("prefs.delete.cant"));
         order.remove(id);
         recent.remove(id);
         profileFile(id).delete();
@@ -170,7 +231,8 @@ public final class ProfileStore {
         List<Profile> out = new ArrayList<>();
         for (String id : ids) {
             if (out.size() >= n) break;
-            out.add(get(id));
+            Profile p = get(id);
+            if (p != null) out.add(p);
         }
         return out;
     }
@@ -251,7 +313,10 @@ public final class ProfileStore {
 
     private static void write(File f, String s) throws IOException {
         File tmp = new File(f.getPath() + ".tmp");
-        Files.write(tmp.toPath(), s.getBytes(StandardCharsets.UTF_8));
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(s.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();   // on the disk before the rename: the car cuts the power without asking
+        }
         Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 }

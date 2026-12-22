@@ -56,6 +56,10 @@ public final class UploadServer {
             text.put("doneTitle", "Done");
             text.put("doneText", "The photo is on the car. You can close this page.");
             text.put("network", "Couldn't reach the car. Check the Wi-Fi.");
+            text.put("nophoto", "Choose a photo first.");
+            text.put("toolarge", "That photo is too large. The limit is {0} MB.");
+            text.put("cutoff", "The upload was cut off. Try again.");
+            text.put("expired", "This link has expired.");
             text.put("nopreview", "This photo can't be previewed here. It will be sent as it is.");
         }
         /** #rrggbb for an 0xAARRGGBB colour. */
@@ -162,8 +166,8 @@ public final class UploadServer {
                 try {
                     for (String l : lines) if (l.toLowerCase(Locale.ROOT).startsWith("content-length:")) len = Long.parseLong(l.substring(15).trim());
                 } catch (NumberFormatException e) { reply(out, 400, "text/plain", "Bad request"); return; }
-                if (len <= 0) { reply(out, 411, "text/plain", "Choose a photo first"); return; }
-                if (len > maxBytes) { reply(out, 413, "text/plain", "That photo is too large (limit " + (maxBytes / 1024 / 1024) + " MB)"); return; }
+                if (len <= 0) { reply(out, 411, "text/plain; charset=utf-8", look.text.get("nophoto")); return; }
+                if (len > maxBytes) { reply(out, 413, "text/plain; charset=utf-8", look.text.get("toolarge").replace("{0}", String.valueOf(maxBytes / 1024 / 1024))); return; }
                 ByteArrayOutputStream body = new ByteArrayOutputStream((int) len);
                 byte[] buf = new byte[16384];
                 long left = len;
@@ -173,14 +177,14 @@ public final class UploadServer {
                     body.write(buf, 0, n);
                     left -= n;
                 }
-                if (left > 0) { reply(out, 400, "text/plain", "The upload was cut off. Try again"); return; }
+                if (left > 0) { reply(out, 400, "text/plain; charset=utf-8", look.text.get("cutoff")); return; }
                 float[] crop = cropOf(query);
-                String err = running.get() ? receiver.onPhoto(body.toByteArray(), crop) : "This link has expired";
+                String err = running.get() ? receiver.onPhoto(body.toByteArray(), crop) : look.text.get("expired");
                 if (err == null) {
                     reply(out, 200, "text/plain", "ok");
                     stopWith("uploaded");
                 } else {
-                    reply(out, 422, "text/plain", err);   // the link stays valid so they can try another photo
+                    reply(out, 422, "text/plain; charset=utf-8", err);   // the link stays valid so they can try another photo
                 }
             } else {
                 reply(out, 404, "text/plain", "Not found");

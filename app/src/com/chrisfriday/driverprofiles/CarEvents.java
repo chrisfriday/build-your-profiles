@@ -13,14 +13,15 @@ import java.util.List;
 final class CarEvents {
     private CarEvents() { }
 
-    /** Which readings count as "no reading yet" for the first comparison: no events are emitted from the first reading. */
+    /** No events come from the first reading. {@code prev} is the reading before, as {@link #remember} kept it. */
     static void diff(CarReading prev, CarReading cur, List<CarListener> out, boolean driverRight) {
         if (prev == null || cur == null) return;
         if (cur.power != -1 && prev.power != -1 && cur.power != prev.power) {
             CarState.Power p = cur.power == 3 ? CarState.Power.ON : cur.power == 2 ? CarState.Power.ACC : CarState.Power.OFF;
             for (CarListener l : out) l.onPower(p);
         }
-        boolean gearChanged = cur.gear > 0 && prev.gear > 0 && cur.gear != prev.gear;
+        // back after a reading without it: said again even when it is the same, because without it the car counted as not parked, or the door as open
+        boolean gearChanged = cur.gear > 0 && prev.gear > 0 && (cur.gear != prev.gear || prev.gearMissed);
         boolean wasStill = prev.speed != prev.speed || prev.speed < 1, isStill = cur.speed != cur.speed || cur.speed < 1;   // NaN counts as still
         if (gearChanged || (wasStill != isStill && cur.gear > 0)) {
             CarState.Gear g = gear(cur.gear);
@@ -28,8 +29,27 @@ final class CarEvents {
             for (CarListener l : out) l.onGear(g, kph);
         }
         int pd = driverRight ? prev.doorRF : prev.doorLF, cd = driverRight ? cur.doorRF : cur.doorLF;
-        if (pd != -1 && cd != -1 && pd != cd) for (CarListener l : out) l.onDriverDoor(cd == 1);
+        boolean missed = driverRight ? prev.doorRFMissed : prev.doorLFMissed;
+        if (pd != -1 && cd != -1 && (pd != cd || missed)) for (CarListener l : out) l.onDriverDoor(cd == 1);
         if (prev.lock == 2 && cur.lock == 1) for (CarListener l : out) l.onUnlock("unknown", null);
+    }
+
+    /**
+     * What the next reading is compared with: {@code cur}, with the last known power, gear, lock and doors where the car gave none this time. Without that a change
+     * across one failed read (on, no answer, off) would never be an event.
+     */
+    static CarReading remember(CarReading prev, CarReading cur) {
+        CarReading r = new CarReading();
+        r.wall = cur.wall; r.speed = cur.speed; r.memSlot = cur.memSlot;
+        r.power = cur.power == -1 && prev != null ? prev.power : cur.power;
+        r.lock = cur.lock == -1 && prev != null ? prev.lock : cur.lock;
+        r.gear = cur.gear > 0 || prev == null ? cur.gear : prev.gear;
+        r.doorLF = cur.doorLF == -1 && prev != null ? prev.doorLF : cur.doorLF;
+        r.doorRF = cur.doorRF == -1 && prev != null ? prev.doorRF : cur.doorRF;
+        r.gearMissed = cur.gear <= 0;
+        r.doorLFMissed = cur.doorLF == -1;
+        r.doorRFMissed = cur.doorRF == -1;
+        return r;
     }
 
     /** The reading of the driver's door is a real answer, open or closed. */
@@ -60,7 +80,7 @@ final class CarEvents {
         CarState.Power power = r.power == 1 ? CarState.Power.OFF : r.power == 2 ? CarState.Power.ACC : CarState.Power.ON;
         int d = driverRight ? r.doorRF : r.doorLF;
         boolean door = d == 1 || (d == -1 && doorAnswered);
-        return new CarState(parked ? CarState.Gear.P : CarState.Gear.D, parked ? 0 : Math.max(kph, 1), power, door, false, null);
+        return new CarState(parked ? CarState.Gear.P : r.gear == 2 ? CarState.Gear.R : CarState.Gear.D, parked ? 0 : Math.max(kph, 1), power, door, false, null);
     }
 
     /** BYDAutoGearboxDevice.GEARBOX_AUTO_MODE_*: P 1, R 2, N 3, D 4 (M 5 and S 6 are drive modes). */

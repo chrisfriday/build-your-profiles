@@ -52,9 +52,11 @@ public final class LoadFlow {
     private final Effects effects;
 
     /** The result of the latest load's most recent try, and of its first try (undo accepts either). */
-    private ProfileLoader.Result latest, first;
+    private volatile ProfileLoader.Result latest, first;
     /** The latest load switched automatic HUD brightness off, so undoing it switches it on again. */
     private boolean hudAutoStopped;
+    /** A Load, its second try or an Undo is being carried out: the car is between two drivers' settings. Read without waiting. */
+    private volatile boolean busy;
     /** Bumped by every load, Guest and undo of the latest load, so a waiting second try or phone step knows it is out of date. */
     private volatile int generation;
 
@@ -75,6 +77,11 @@ public final class LoadFlow {
      * @return null when there is no such driver (any more); nothing at all happens then
      */
     public synchronized ProfileLoader.Result load(String profileId, boolean allowMovement) throws IOException {
+        busy = true;
+        try { return loadNow(profileId, allowMovement); } finally { busy = false; }
+    }
+
+    private ProfileLoader.Result loadNow(String profileId, boolean allowMovement) throws IOException {
         Profile p = profileId == null ? null : lookup.get(profileId);
         if (p == null) return null;
         generation++;
@@ -103,6 +110,11 @@ public final class LoadFlow {
      * @return true if anything was reverted
      */
     public synchronized boolean undo(ProfileLoader.Result r) {
+        busy = true;
+        try { return undoNow(r); } finally { busy = false; }
+    }
+
+    private boolean undoNow(ProfileLoader.Result r) {
         boolean isLatestLoad = r == latest || r == first;
         // the latest load may have been made in two tries: both are undone, whichever of them the button held
         java.util.List<ProfileLoader.Result> tries = isLatestLoad && first != latest ? java.util.Arrays.asList(first, latest) : java.util.Collections.singletonList(r);
@@ -148,8 +160,11 @@ public final class LoadFlow {
         return (hud == null || !hud.ticked || !hud.config.containsKey(HudAutoBrightness.ON)) && effects.stopHudAuto();
     }
 
-    /** The most recent result of the latest load: its second try if there was one. Null before the first load. */
-    public synchronized ProfileLoader.Result latest() { return latest; }
+    /** True while a Load or an Undo is running, however long the car takes. Never waits for it, so a screen can ask. */
+    public boolean busy() { return busy; }
+
+    /** The most recent result of the latest load: its second try if there was one. Null before the first load. Never waits for a load in progress. */
+    public ProfileLoader.Result latest() { return latest; }
 
     /**
      * A load made before the app has its connection to the car (the first seconds after the car wakes the app, which is
@@ -169,6 +184,7 @@ public final class LoadFlow {
                         else effects.log("load: the car never connected, the settings that need it were not applied");
                         return;
                     }
+                    busy = true;
                     try {
                         Profile p = lookup.get(profileId);   // as stored now: an edit made while waiting counts
                         if (p == null) return;
@@ -179,6 +195,8 @@ public final class LoadFlow {
                         effects.log("load: car connected, applied again: " + r.applied + " mismatches " + r.mismatches + " failures " + r.failures);
                     } catch (IOException e) {
                         effects.log("load again: " + e);
+                    } finally {
+                        busy = false;
                     }
                 }
             }

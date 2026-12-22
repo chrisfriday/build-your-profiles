@@ -4,7 +4,7 @@ package com.chrisfriday.driverprofiles.profiles;
  * Reading a Setting's value from the car into a Profile's entry (see GLOSSARY: Capture). One place knows the two things a capture can mean and what it
  * leaves alone when the car cannot be read; the screens only decide what to tell the driver.
  *
- * THE INTERFACE: {@link #initial} (the first tick of a Setting: start from what the car has), {@link #tick} (putting that into the saved entry), {@link #save} (store exactly what the car has now), and for
+ * THE INTERFACE: {@link #initial} (the first tick of a Setting: start from what the car has), {@link #tick} (putting that into the saved entry), {@link #save} (store what the car has now), and for
  * the driver's seat and mirrors {@link #canSavePositions} and {@link #positions}. A failed read is reported as UNREADABLE and the entry is left as it
  * was.
  * Pure Java; the car is a {@link CarBackend}.
@@ -24,7 +24,9 @@ public final class Capture {
     public static Result initial(CarBackend car, Setting s, Profile.Entry e) {
         if (!e.config.isEmpty()) return Result.READ;
         try {
-            e.config = car.capability(s).read();
+            java.util.Map<String, Object> now = car.capability(s).read();
+            if (now.isEmpty()) return Result.UNREADABLE;
+            e.config = now;
             return Result.READ;
         } catch (CarBackend.CarException ex) {
             return Result.UNREADABLE;
@@ -41,11 +43,15 @@ public final class Capture {
         saved.config = new java.util.LinkedHashMap<>(read.config);
     }
 
-    /** An explicit save: the entry is ticked, holds exactly what the car has now. Unreadable: nothing changes. */
+    /** An explicit save: the entry is ticked and holds what the car has now. A part the car could not give stays as saved. Unreadable: nothing changes. */
     public static Result save(CarBackend car, Setting s, Profile.Entry e) {
         try {
             java.util.Map<String, Object> now = car.capability(s).read();
-            e.config = now;
+            if (now.isEmpty()) return Result.UNREADABLE;
+            java.util.Map<String, Object> next = new java.util.LinkedHashMap<>(e.config);
+            next.remove("recall");   // positions read now replace "go to the car's Position N"
+            next.putAll(now);
+            e.config = next;
             e.ticked = true;
             return Result.READ;
         } catch (CarBackend.CarException ex) {

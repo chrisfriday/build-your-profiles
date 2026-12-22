@@ -17,7 +17,7 @@ public class AlertCapabilityTest {
     /** The service, as a list of what it was asked. */
     static final class Recording implements DriveRequests {
         final List<String> asked = new ArrayList<>();
-        @Override public void alert(Setting alert, boolean off) { asked.add("alert " + alert.key + (off ? " off" : " restore")); }
+        @Override public void alert(Setting alert, boolean off, String mode) { asked.add("alert " + alert.key + (off ? " off" : " restore") + (mode == null ? "" : " " + mode)); }
         @Override public void seat(boolean driver, int level) { asked.add("seat " + (driver ? "D" : "P") + level); }
         @Override public void ensureService() { asked.add("ensure"); }
     }
@@ -52,8 +52,11 @@ public class AlertCapabilityTest {
         fctb.write(Collections.<String, Object>emptyMap());
         lane.write(Collections.<String, Object>singletonMap("mode", "off"));
         lane.write(Collections.<String, Object>singletonMap("mode", "assist"));
+        lane.write(Collections.<String, Object>singletonMap("mode", "alert"));
+        lane.write(Collections.<String, Object>emptyMap());
         check(rec.asked.equals(java.util.Arrays.asList("alert " + Setting.ADAS_FCTB.key + " off", "alert " + Setting.ADAS_FCTB.key + " restore", "alert " + Setting.ADAS_FCTB.key + " restore",
-                "alert " + Setting.ADAS_LANE.key + " off", "alert " + Setting.ADAS_LANE.key + " restore")), "write: on=false and mode=off ask for off; anything else asks to restore: " + rec.asked);
+                "alert " + Setting.ADAS_LANE.key + " off", "alert " + Setting.ADAS_LANE.key + " restore assist",
+                "alert " + Setting.ADAS_LANE.key + " restore alert", "alert " + Setting.ADAS_LANE.key + " restore")), "write: on=false and mode=off ask for off; anything else asks to restore, lane assist in the mode chosen: " + rec.asked);
 
         check(fctb.asyncWrite() && fctb.setting() == Setting.ADAS_FCTB && fctb.fields() == null, "an Alert's write is applied later by the service, and all its parts are offered");
 

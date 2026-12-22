@@ -7,7 +7,7 @@ import java.util.Map;
  * turns the seat ventilation on. It is part of that driver's Load (ProfileLoader), the first moment the car knows whose seat it is. The cabin's own temperature is
  * not something the car gives an app (its A/C screen shows only the outside reading and the set-points), so the outside reading stands in for it.
  *
- * The rule is the third way to apply the profile's Seat climate, beside Settings last used and Fixed settings: Automatic by weather. In that mode the Load
+ * The rule is the other way to apply the profile's Seat climate, beside its fixed values: Automatic by weather. In that mode the Load
  * writes no fixed values for the seats, only what this decides. It only ever turns a seat on: a seat already heated or ventilated, by a remote start or
  * the driver's own hand, is left as it is.
  */

@@ -1,6 +1,7 @@
 package com.chrisfriday.driverprofiles.profiles;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,6 +40,7 @@ public class ProfilesTest {
         com.chrisfriday.driverprofiles.profiles.TestLang.en();
         json();
         storage();
+        damagedFiles();
         takingOnFreshCopy();
         changing();
         writersHoldingOldCopies();
@@ -70,6 +72,80 @@ public class ProfilesTest {
         boolean threw = false;
         try { MiniJson.parse("{\"a\": }"); } catch (IllegalArgumentException e) { threw = true; }
         check(threw, "json rejects bad input");
+    }
+
+    static void put(File dir, String name, String text) throws Exception {
+        Files.write(new File(dir, name).toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    static String ids(List<Profile> ps) {
+        StringBuilder sb = new StringBuilder();
+        for (Profile p : ps) sb.append(p == null ? "null" : p.name).append(' ');
+        return sb.toString().trim();
+    }
+
+    /** A power cut can leave a file empty, cut off or full of zeros. The other drivers must still be there, and nothing is deleted. */
+    static void damagedFiles() throws Exception {
+        String[][] bad = {{"empty", ""}, {"cut off", "{\n  \"schema\": 1,\n  \"id\": \"x"}, {"cut after a key", "{\"a\""}, {"zeros", "\0\0\0\0"}, {"no name", "{\"schema\": 1}"}, {"wrong kind", "{\"id\": 5, \"name\": \"A\"}"}};
+        for (String[] b : bad) {
+            File dir = Files.createTempDirectory("profiles").toFile();
+            ProfileStore s = new ProfileStore(dir);
+            Profile alex = s.create("Alex", null), sam = s.create("Sam", null), kim = s.create("Kim", null);
+            s.setLastUsed(kim.id);
+            s.setLastUsed(sam.id);
+            String file = "profile-" + sam.id + ".json";
+            put(dir, file, b[1]);
+            List<String> warned = new ArrayList<>();
+            ProfileStore again = new ProfileStore(dir, warned::add);
+            check(ids(again.list()).equals("Alex Kim") && again.count() == 2, b[0] + " profile file: the other drivers are listed: " + ids(again.list()));
+            check(again.get(sam.id) == null && again.lastUsedId() == null && ids(again.recentlyUsed(3)).equals("Kim Alex"), b[0] + " profile file: that driver is gone from last used and recently used");
+            File kept = new File(dir, file + ".damaged");
+            check(!new File(dir, file).exists() && kept.exists() && new String(Files.readAllBytes(kept.toPath()), java.nio.charset.StandardCharsets.UTF_8).equals(b[1]), b[0] + " profile file: kept beside the others, as it was");
+            check(warned.size() == 1 && warned.get(0).contains(file), b[0] + " profile file: said once: " + warned);
+            again.reorder(Arrays.asList(kim.id, alex.id));
+            check(ids(new ProfileStore(dir).list()).equals("Kim Alex"), b[0] + " profile file: the rest can still be put in order, and stay so");
+        }
+
+        // the first read of a damaged profile can be get() rather than list()
+        File one = Files.createTempDirectory("profiles").toFile();
+        ProfileStore o = new ProfileStore(one);
+        Profile only = o.create("Alex", null), other = o.create("Sam", null);
+        put(one, "profile-" + only.id + ".json", "");
+        check(o.get(only.id) == null && o.change(only.id, x -> x.name = "Z") == null && ids(o.list()).equals("Sam"), "damaged profile file: get and change say there is no such driver");
+        check(other.id.equals(o.list().get(0).id) && o.canAdd(), "damaged profile file: the store still works");
+
+        // a damaged or missing index: the drivers are found again from their files, and no new Default is made over them
+        for (String text : new String[]{"", "{\"order\": [", "{\"schema\": 1, \"lastUsed\": 7}", null}) {
+            String what = text == null ? "missing index" : "damaged index (" + text + ")";
+            File dir = Files.createTempDirectory("profiles").toFile();
+            ProfileStore s = new ProfileStore(dir);
+            s.create("Alex", null);
+            s.create("Sam", null);
+            if (text == null) new File(dir, "index.json").delete(); else put(dir, "index.json", text);
+            ProfileStore again = new ProfileStore(dir);
+            java.util.Set<String> names = new java.util.TreeSet<>();
+            for (Profile p : again.list()) names.add(p.name);
+            check(names.equals(new java.util.TreeSet<>(Arrays.asList("Alex", "Sam"))), what + ": both drivers are back: " + names);
+            check(again.migrateLegacy(new ProfileStore.LegacySettings() {
+                public boolean killed(Setting x) { return true; }
+                public int seatFan(boolean d) { return 0; }
+            }) == null && again.count() == 2, what + ": no new Default profile");
+            check(new File(dir, "index.json.damaged").exists() == (text != null), what + ": the damaged one is kept");
+            check(new ProfileStore(dir).count() == 2, what + ": and it is right on the next start");
+        }
+
+        // a file from a newer app is not damage: it stays where it is, and the caller is told
+        File nd = Files.createTempDirectory("profiles").toFile();
+        ProfileStore n = new ProfileStore(nd);
+        Profile p = n.create("Alex", null);
+        put(nd, "profile-" + p.id + ".json", "{\"schema\": 99, \"id\": \"" + p.id + "\", \"name\": \"Alex\"}");
+        boolean threw = false;
+        try { n.get(p.id); } catch (IOException e) { threw = true; }
+        check(threw && new File(nd, "profile-" + p.id + ".json").exists() && n.count() == 1, "a profile from a newer app: an IOException, and the file is left alone");
+        put(nd, "index.json", "{\"schema\": 99}");
+        threw = false;
+        try { new ProfileStore(nd); } catch (IOException e) { threw = true; }
+        check(threw && !new File(nd, "index.json.damaged").exists(), "an index from a newer app: an IOException, and the file is left alone");
     }
 
     static void storage() throws Exception {
@@ -110,7 +186,7 @@ public class ProfilesTest {
         String text = new String(Files.readAllBytes(f.toPath()), "UTF-8").replace("\"schema\": 1", "\"schema\": 99");
         Files.write(f.toPath(), text.getBytes("UTF-8"));
         threw = false;
-        try { new ProfileStore(dir).get(sam.id); } catch (IllegalArgumentException e) { threw = true; }
+        try { new ProfileStore(dir).get(sam.id); } catch (IOException e) { threw = true; }   // the one kind of failure every caller handles
         check(threw, "newer schema is refused, not misread");
     }
 
@@ -572,6 +648,12 @@ public class ProfilesTest {
         check(d.check(saved, parked, false, later) == null, "any setting: back to the saved value, nothing to say");
         check(d.check(saved, parked, false, now) != null, "any setting: changing it again is offered again");
         check(new Profile().offerSaveChanges, "the offer is on by default");
+        // a part the car could not give at that moment is kept
+        saved.settings.get("cabin.climate").config = m("temp", 21, "fan", 3);
+        s.save(saved);
+        ChangeDetector.Prompt gap = d.check(saved, parked, false, reading(Setting.CLIMATE, m("temp", 24)));
+        d.accept(saved, gap, java.util.EnumSet.of(Setting.CLIMATE), s);
+        check(m("temp", 24, "fan", 3).equals(s.get(p.id).settings.get("cabin.climate").config), "any setting: saving a change keeps a value the car did not give: " + s.get(p.id).settings.get("cabin.climate").config);
         Profile old = Profile.fromMap(MiniJson.parseObject("{\"id\":\"o\",\"name\":\"O\",\"seatChangeDetection\":false}"));
         check(!old.offerSaveChanges, "profiles saved with the old seat-only switch keep their choice");
     }

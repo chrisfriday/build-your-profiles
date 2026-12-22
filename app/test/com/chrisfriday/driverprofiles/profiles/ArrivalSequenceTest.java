@@ -33,6 +33,7 @@ public class ArrivalSequenceTest {
         public ProfileStore store() { return store; }
         public boolean stateKnown() { return known; }
         public boolean carOn() { return state.power != CarState.Power.OFF; }
+        public boolean driving() { return !state.isParked(); }
         public boolean switchedOff() { return switchedOff; }
         public Arrival.Facts facts() {
             factsAsked++;
@@ -186,6 +187,50 @@ public class ArrivalSequenceTest {
         r.known = true;
         r.clock.advance(5000);
         check(r.carried.size() == 1, "start: then checks");
+
+        // a screen wake on the move is not a switch-on, unless the car has been off since; a power-on always is
+        r = rig();
+        r.state = ArrivalTest.MOVING;
+        r.seq.onScreenWake();
+        r.clock.advance(S);
+        check(r.carried.isEmpty(), "driving: a screen wake shows nothing");
+        r.switchedOff = true;
+        r.seq.onScreenWake();
+        r.clock.advance(S);
+        check(r.carried.size() == 1 && r.carried.get(0).kind == Arrival.Kind.SHOW_PICKER, "driving, switched off since: the wake is a switch-on");
+        r = rig();
+        r.state = ArrivalTest.MOVING;
+        r.seq.onPowerOn();
+        r.clock.advance(S);
+        check(r.carried.size() == 1 && r.carried.get(0).kind == Arrival.Kind.SHOW_PICKER, "power on, already in Drive: the picker is shown");
+
+        // a head unit slow to answer is never given up on
+        r = rig();
+        r.known = false;
+        r.seq.onStart();
+        r.clock.advance(10 * 60_000);
+        check(r.factsAsked == 0, "start, no reading for ten minutes: still waiting");
+        r.known = true;
+        r.clock.advance(ArrivalSequence.SLOW_RETRY_MS + S);
+        check(r.carried.size() == 1, "start: and checks when the reading comes");
+
+        // the screen can wake before the car is on: that check finds the car off, shows nothing, and must not stand in for the switch-on that follows
+        CarState off = new CarState(CarState.Gear.P, 0, CarState.Power.OFF, false, false, null);
+        r = rig();
+        r.state = off;
+        r.seq.onStart();
+        r.clock.advance(2 * S);
+        r.seq.onScreenWake();
+        r.clock.advance(S);
+        check(r.carried.size() == 1 && r.carried.get(0).kind == Arrival.Kind.SKIP, "car off: a screen wake shows no picker");
+        r.clock.advance(28_000);
+        r.state = ArrivalTest.PARKED;
+        r.seq.onPowerOn();
+        r.clock.advance(S);
+        check(r.carried.size() == 2 && r.carried.get(1).kind == Arrival.Kind.SHOW_PICKER, "car off at the wake, on 28 s later: the picker is shown");
+        r.seq.onScreenWake();
+        r.clock.advance(S);
+        check(r.carried.size() == 2, "...once: a wake straight after it is the same arrival");
 
         // clearGuard lets the next wake through
         r = rig();

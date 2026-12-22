@@ -94,7 +94,7 @@ public class DriveStartTest {
         a = wait.tick(alex, car(true, Setting.ADAS_DMS, DriveStart.ON), T0 + 12_000);
         check(has(a, DriveStart.Action.Type.ALERT_OFF, Setting.ADAS_DMS), "a late first reading still gets switched off");
 
-        // an unticked alert or "last used" is never touched
+        // an unticked alert is never touched
         Profile bare = profile("bare");
         tick(bare, Setting.ADAS_AEB, m("on", Boolean.TRUE));
         DriveStart none = new DriveStart();
@@ -120,7 +120,7 @@ public class DriveStartTest {
 
         // a request (profile load, Undo) applies now and opens a settle window
         DriveStart req = new DriveStart();
-        req.requestAlert(Setting.ADAS_DMS, true, T0);
+        req.requestAlert(Setting.ADAS_DMS, true, null, T0);
         List<DriveStart.Action> q = req.drainRequests();
         check(q.size() == 1 && q.get(0).type == DriveStart.Action.Type.ALERT_OFF && q.get(0).setting == Setting.ADAS_DMS, "request: queued for the Android side");
         check(req.drainRequests().isEmpty(), "request: drained once");
@@ -128,10 +128,13 @@ public class DriveStartTest {
         check(has(a, DriveStart.Action.Type.ALERT_OFF, Setting.ADAS_DMS), "request: the car resetting it inside the window is caught even outside a start window");
         a = req.tick(alex, car(true, Setting.ADAS_DMS, DriveStart.ON), T0 + DriveStart.SETTLE_MS + 1);
         check(a.isEmpty(), "request: and the driver is in charge after the window");
-        req.requestAlert(Setting.ADAS_DMS, false, T0 + 40_000);
+        req.requestAlert(Setting.ADAS_DMS, false, null, T0 + 40_000);
         check(req.drainRequests().get(0).type == DriveStart.Action.Type.ALERT_RESTORE, "request: back on is a restore");
         a = req.tick(alex, car(true, Setting.ADAS_DMS, DriveStart.ON), T0 + 41_000);
         check(a.isEmpty(), "request: restoring ends any window (a profile that wants it off isn't fought outside a start)");
+
+        req.requestAlert(Setting.ADAS_LANE, false, Alerts.LANE_ALERT, T0 + 42_000);
+        check(Alerts.LANE_ALERT.equals(req.drainRequests().get(0).mode), "request: lane assist's chosen mode goes with it");
 
         // seat fans: applied once, retried until the car reads the level, then left alone
         Profile seatP = profile("seatP");
@@ -149,6 +152,17 @@ public class DriveStartTest {
         r.seatDriver = DriveStart.FAN_OFF;
         check(seats(seat.tick(seatP, r, T0 + 90_000)) == 1, "seat: car off then on applies it again");
 
+        // the screen going off and on in a drive (the driver's own screen-off button) is no new drive: a hand change stays. onStart is all the service calls for it
+        DriveStart scr = new DriveStart();
+        r = car(true);
+        r.seatDriver = DriveStart.FAN_HIGH;
+        scr.tick(seatP, r, T0);
+        r.seatDriver = DriveStart.FAN_OFF;   // by hand
+        scr.onStart(T0 + 600_000);
+        check(scr.tick(seatP, r, T0 + 601_000).isEmpty(), "seat: the screen off and on mid-drive does not send it again");
+        scr.onCarOff();   // a switch-off seen between two polls, from the car's own event
+        check(seats(scr.tick(seatP, r, T0 + 610_000)) == 1, "seat: a switch-off seen only between polls applies it again");
+
         DriveStart giveUp = new DriveStart();
         r = car(true);
         r.seatDriver = DriveStart.UNKNOWN;
@@ -159,8 +173,6 @@ public class DriveStartTest {
         Profile noSeat = profile("noSeat");
         check(new DriveStart().tick(noSeat, car(true), T0).isEmpty(), "seat: a profile that leaves seat climate alone is never touched");
         check(new DriveStart().tick(seatP, new DriveStart.Readings(), T0).isEmpty(), "seat: unknown power, nothing is sent");
-        DriveStart off = new DriveStart();
-        off.onScreenOff();
         check(DriveStart.seatLevel(seatP, true) == DriveStart.FAN_HIGH && DriveStart.seatLevel(seatP, false) == DriveStart.FAN_OFF && DriveStart.seatLevel(null, true) == DriveStart.FAN_OFF, "seat levels come from the profile");
         DriveStart rq = new DriveStart();
         rq.requestSeat(false, DriveStart.FAN_LOW);

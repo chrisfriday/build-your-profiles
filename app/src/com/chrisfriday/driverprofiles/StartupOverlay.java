@@ -17,7 +17,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.chrisfriday.driverprofiles.profiles.CarBackend;
-import com.chrisfriday.driverprofiles.profiles.PickerDismissal;
+import com.chrisfriday.driverprofiles.profiles.CarState;
+import com.chrisfriday.driverprofiles.profiles.StartupPickerRule;
 import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.Profile;
 
@@ -60,18 +61,24 @@ final class StartupOverlay {
     }
 
     private static boolean hidden;
+    /** The car is in Reverse: the card waits behind the camera view. */
+    private boolean aside;
 
     /** Hide the card while the main app is on screen, show it again afterwards (main thread). */
     static void setHidden(boolean hide) {
         hidden = hide;
-        if (current != null && current.view != null) current.view.setVisibility(hide ? View.GONE : View.VISIBLE);
+        if (current != null) current.applyVisibility();
+    }
+
+    private void applyVisibility() {
+        if (view != null) view.setVisibility(hidden || aside ? View.GONE : View.VISIBLE);
     }
 
     private StartupOverlay(Context c) {
         this.c = c;
         this.wm = c.getSystemService(WindowManager.class);
         this.car = Cars.car(c);
-        listener = new PickerDismissal(why -> h.post(() -> remove(why, true)));
+        listener = new StartupPickerRule(r -> h.post(() -> { aside = r; applyVisibility(); }), why -> h.post(() -> remove(why, true)));
     }
 
     private boolean add(String preselect) {
@@ -146,7 +153,8 @@ final class StartupOverlay {
             view = null;
             return false;
         }
-        if (hidden) view.setVisibility(View.GONE);
+        aside = car.state().gear == CarState.Gear.R;   // shown late, already reversing
+        applyVisibility();
         view.setAlpha(0f);
         view.animate().alpha(1f).setDuration(260).setInterpolator(Ui.SMOOTH);
         Motion.rise(panel, 260);   // the card rises to its height as it appears

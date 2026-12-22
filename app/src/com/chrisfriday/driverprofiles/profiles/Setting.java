@@ -136,7 +136,7 @@ public enum Setting {
     AC_EXTRAS("cabin.acextras", Group.CABIN, false, 0,
             choice("autoMode", "eco", "eco", "comfort"), range("remoteMinutes", 1, 5, 1).shown(v -> (5 + 5 * v) + " min"),
             sw("purification", false), sw("parkingRecirculation", false), sw("callFanReduction", false)),
-    SUNSHADE("body.sunshade", Group.BODY, false, 0, range("position", 0, 100, 0).shown(v -> v <= 0 ? "Closed" : v >= 100 ? "Open" : "Part open").ends("Closed", "Open")),
+    SUNSHADE("body.sunshade", Group.BODY, false, 0, range("position", 0, 100, 0).shown(v -> Lang.t(v <= 0 ? "sunshade.closed" : v >= 100 ? "sunshade.open" : "sunshade.part")).ends("sunshade.closed", "sunshade.open")),
     // 9.16 Easy entry / exit: configuration only (the car moves the seat itself when the door opens), so not a movement setting
     EASY_ENTRY("body.easyentry", Group.BODY, false, 0,
             sw("on", true), range("entryDistance", 0, 100, 50), range("exitDistance", 0, 100, 50)),
@@ -203,7 +203,7 @@ public enum Setting {
 
         Field shown(Shown s) { this.shown = s; return this; }
 
-        /** RANGE: words for the two ends of the slider, shown under it (null = none). */
+        /** RANGE: the language file's keys for the words at the two ends of the slider, shown under it (null = none). */
         public String lowEnd, highEnd;
 
         Field ends(String low, String high) { this.lowEnd = low; this.highEnd = high; return this; }
@@ -226,7 +226,7 @@ public enum Setting {
     private static Field range(String key, int min, int max, int def) { return new Field(key, Field.Kind.RANGE, def, null, min, max); }
 
     /** The home-light delay step as the page words it: the step times 10 seconds, and the lowest step is off. */
-    private static String delay(int v) { return v == 0 ? "Off" : v * 10 + " s"; }
+    private static String delay(int v) { return v == 0 ? Lang.t("common.off") : v * 10 + " s"; }
 
     private static String signed(int v) { return v > 0 ? "+" + v : String.valueOf(v); }
 

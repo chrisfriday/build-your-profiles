@@ -39,11 +39,11 @@ final class Photos {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, o);
-        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException("That doesn't look like a photo");
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException(Lang.t("photo.error.notphoto"));
         BitmapFactory.Options d = new BitmapFactory.Options();
         d.inSampleSize = PhotoMath.sampleSize(o.outWidth, o.outHeight);   // never decode a 12 MP photo in full
         Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, d);
-        if (bmp == null) throw new IOException("That doesn't look like a photo");
+        if (bmp == null) throw new IOException(Lang.t("photo.error.notphoto"));
 
         int rotation = 0;
         try {
@@ -71,9 +71,9 @@ final class Photos {
     private static void writeJpeg(File f, Bitmap bmp, int quality) throws IOException {
         File tmp = new File(f.getPath() + ".tmp");
         try (FileOutputStream o = new FileOutputStream(tmp)) {
-            if (!bmp.compress(Bitmap.CompressFormat.JPEG, quality, o)) throw new IOException("Couldn't save the photo");
+            if (!bmp.compress(Bitmap.CompressFormat.JPEG, quality, o)) throw new IOException(Lang.t("photo.error.save"));
         }
-        if (!tmp.renameTo(f)) throw new IOException("Couldn't save the photo");
+        if (!tmp.renameTo(f)) throw new IOException(Lang.t("photo.error.save"));
     }
 
     private static File sourceFile(Context c, Profile p) { return new File(dir(c), p.id + ".src.jpg"); }
@@ -103,7 +103,7 @@ final class Photos {
     static void recrop(Context c, Profile p, float cx, float cy, float zoom) throws IOException {
         File keep = sourceFile(c, p);
         Bitmap src = loadSource(c, p);
-        if (src == null) throw new IOException("There is no photo to move");
+        if (src == null) throw new IOException(Lang.t("photo.edit.none"));
         if (!keep.isFile()) writeJpeg(keep, src, 90);   // an older photo: keep it now, so later moves start from the same picture
         cut(c, p, src, cx, cy, zoom);
     }

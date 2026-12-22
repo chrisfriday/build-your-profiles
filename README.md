@@ -101,7 +101,7 @@ Get the build tools once with `tools/get-tools.sh`, then run `./build.sh` in `ap
                      (the edit screen's reads and moves), Phones, Roster, LoadFlow, Movement, Wire/Gates (numbers and fitment), BuildPolicy,
                      Arrival (who arrived and what to do about it), AppSettings (the app's own settings), StagedPhotos, Brightness, PhotoMath,
                      AlertRound (one switch-off or Restore, read back), EchoFilter (the driver's change or our own echo), HomeText,
-                     LoadedBubble (the lines under "Loaded"), BubbleStage (where that bubble is), SettingRow (what a Setting row offers), PickerDismissal and EvoTelemetry, AmbientFitment and
+                     LoadedBubble (the lines under "Loaded"), BubbleStage (where that bubble is), SettingRow (what a Setting row offers), StartupPickerRule, PickerDismissal and EvoTelemetry, AmbientFitment and
                      SeatHeatWire (the Ambient light and seat heat wire rules, as lists of calls), SeatFans (the seat level numbers ventilation and heating share), CarCalls (the seam under the Sealion's adapters), CarReads (every question put to the car, for the Car report and probe), PhonePick (what the phone picker shows),
                      HudAuto / HudAutoTick / HudAutoPort / SunPosition (automatic HUD brightness: the curve, the look at the light each drive, the sun's height)
       ProfilesActivity, SettingsPanel, ChoiceList, ...  the screens (built in code)
@@ -124,7 +124,7 @@ All UI and profile logic talk to a `CarBackend`: `FakeCarBackend` is the in-memo
 * No debugging button after the 7 taps: rotate to portrait, or tap the white words slowly and evenly.
 * `adb connect` fails: the car turned debugging off. Redo step 2. If it still fails, `adb kill-server`.
 * Background helper says off and Start fails: `adb push app/watchdog.sh /data/local/tmp/driverprofiles_watchdog.sh` then `adb shell "chmod 755 /data/local/tmp/driverprofiles_watchdog.sh; setsid nohup /data/local/tmp/driverprofiles_watchdog.sh >/dev/null 2>&1 </dev/null &"`.
-* The floating start-up picker doesn't show: run the `appops` lines from step 3. It also needs the car in Park.
+* The floating start-up picker doesn't show: run the `appops` lines from step 3.
 * The app doesn't come back after the car's been off: run the `allow_listener` line and open the app once.
 * The car dropped off the Wi-Fi and wireless ADB stopped answering: wireless CarPlay starts the car's own hotspot, so the car leaves your home network whenever CarPlay starts or moves. Wait for it to rejoin (it may come back at another address, `tools/car-check.sh --find` looks for it), then turn wireless ADB off and on again if the port refuses.
 * Something doesn't switch: **Settings > Car report** writes a report of what the car answers, and of what **Check settings** found. Logs: `adb logcat -s DriverProfiles:W DriverProfilesApp:I`.

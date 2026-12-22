@@ -27,6 +27,8 @@ public final class AlertSwitch {
     }
 
     private static final String LANE = "snap_lane", CPD = "snap_cpd";
+    /** Lane assist's modes as the car reads them. */
+    private static final int LANE_WARNING = 1, LANE_PREVENT = 2, LANE_BOTH = 3;
 
     private final AlertTick.Car car;
     private final AlertState state;
@@ -75,18 +77,21 @@ public final class AlertSwitch {
         return kill(alert);
     }
 
+    /** Put an Alert back on the way it was: {@link #restore(Setting, String)} with no mode chosen. */
+    public boolean restore(Setting alert) { return restore(alert, null); }
+
     /**
-     * Put an Alert back on in its Remembered mode. False when nothing was sent: the car is not connected, or, for driver
+     * Put an Alert back on: in the mode chosen (lane assist only, {@link Alerts#modeOn}), or in its Remembered mode when that is null. False when nothing was sent: the car is not connected, or, for driver
      * monitoring, its own service is not ready yet.
      */
-    public boolean restore(Setting alert) {
+    public boolean restore(Setting alert, String mode) {
         if (alert == Setting.ADAS_DMS) {
             return car.dmsReady() && car.setDms(1);
         }
         if (!car.ready()) return false;
         switch (alert) {
             case ADAS_LANE: {
-                int w = AlertWire.laneOn(memory.getInt(LANE, 3));
+                int w = AlertWire.laneOn(laneMode(mode));
                 log.accept(AlertWire.label(AlertTick.Line.LANE) + " -> on (write " + w + "): " + car.write(AlertTick.Line.LANE, w));
                 break;
             }
@@ -102,6 +107,22 @@ public final class AlertSwitch {
         }
         return true;
     }
+
+    /**
+     * The lane assist mode to write, as the car would read it. Alert is Warning only. Assist steers: the way the car steers now, else the Remembered mode if that
+     * one steers, else Both; never Warning. No mode chosen: the Remembered mode, else Both.
+     */
+    private int laneMode(String mode) {
+        int now = state.readings.lane, was = memory.getInt(LANE, LANE_BOTH);
+        if (Alerts.LANE_ALERT.equals(mode)) {
+            if (steers(now)) memory.putInt(LANE, now);   // about to be written over: Assist, or an Undo, goes back to it
+            return LANE_WARNING;
+        }
+        if (Alerts.LANE_ASSIST.equals(mode)) return steers(now) ? now : steers(was) ? was : LANE_BOTH;
+        return was;
+    }
+
+    private static boolean steers(int lane) { return lane == LANE_PREVENT || lane == LANE_BOTH; }
 
     /**
      * How the Alert was set before it is switched off. A mode is only overwritten by another real mode.

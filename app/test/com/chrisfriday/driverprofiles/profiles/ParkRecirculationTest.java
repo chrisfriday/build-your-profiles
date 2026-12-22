@@ -58,6 +58,12 @@ public class ParkRecirculationTest {
         check(new ChangeDetector().check(p, PARKED, false, ChangeDetector.readings(p, none)) != null,
                 "park recirculation: a car without the setting compares as usual");
 
+        // the car only ever turns it on: found off, it was the driver
+        Profile saved = profile();
+        saved.entry(Setting.CLIMATE.key).config.put("recirculation", Boolean.TRUE);
+        pr = new ChangeDetector().check(saved, PARKED, false, ChangeDetector.readings(saved, car(true, false, 3)));
+        check(pr != null && Boolean.FALSE.equals(pr.changes.get(0).current.get("recirculation")), "park recirculation: turning it off is the driver's change and is offered");
+
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         if (fails != 0) System.exit(1);
     }

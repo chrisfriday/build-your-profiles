@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import com.chrisfriday.driverprofiles.ButtonSpec.Role;
 import com.chrisfriday.driverprofiles.ButtonSpec.Size;
+import com.chrisfriday.driverprofiles.profiles.Lang;
 
 /**
  * Every button in the app. Callers say what a button is for (primary, secondary, danger, nav, back) and how big
@@ -47,7 +48,7 @@ final class Controls {
         b.setBackground(Ui.control(c, selected ? Colors.ACCENT_DEEP : Colors.RAISED, -1, 0, 0));   // flat fill; the current one is tinted
         shape(c, b, spec, selected);
         b.setSelected(selected);
-        b.setContentDescription(label + (selected ? ", current screen" : ""));
+        b.setContentDescription(label + (selected ? ", " + Lang.t("nav.current") : ""));
         b.setOnClickListener(l);
         return b;
     }

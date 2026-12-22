@@ -94,7 +94,7 @@ public final class Roster {
 
     /** Delete a Profile and its photo; when it was the loaded one, nobody is. */
     public void delete(Profile p) throws IOException {
-        if (!canDelete()) throw new IOException("Can't delete the last profile.");
+        if (!canDelete()) throw new IOException(Lang.t("prefs.delete.cant"));
         store.delete(p.id);
         effects.deletePhoto(p);
         if (p.id.equals(effects.activeId())) effects.clearActive();

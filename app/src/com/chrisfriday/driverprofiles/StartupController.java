@@ -39,6 +39,7 @@ final class StartupController implements CarBackend.CarListener {
             @Override public ProfileStore store() { return Cars.store(StartupController.this.app); }
             @Override public boolean stateKnown() { return StartupController.this.car.stateKnown(); }
             @Override public boolean carOn() { return StartupController.this.car.state().power != CarState.Power.OFF; }
+            @Override public boolean driving() { return !StartupController.this.car.state().isParked(); }
             @Override public boolean switchedOff() { return Cars.switchedOff(StartupController.this.app); }
             @Override public Arrival.Facts facts() {
                 return new Arrival.Facts(StartupController.this.car.state(), StartupOverlay.available(StartupController.this.app));
@@ -48,6 +49,7 @@ final class StartupController implements CarBackend.CarListener {
             @Override public void switchOnAnswered() { Cars.loadHistory(StartupController.this.app).switchOnAnswered(); }
             @Override public void carSwitchedOff() {
                 Cars.changeDetector.reset();
+                ProfileService.driveStart.onCarOff();   // a short switch-off can fall between two polls
                 Cars.loadHistory(StartupController.this.app).switchedOff();
             }
             @Override public void log(String line) { Log.i(Cars.TAG, line); StartupLog.write(StartupController.this.app, line); }
@@ -118,17 +120,19 @@ final class StartupController implements CarBackend.CarListener {
         }
     }
 
+    /** The same look again, a little later. */
     private final Runnable mirrorCheck = this::checkChanges;
 
     /** The car has been put in Park: look for settings the driver changed since the profile was applied. */
     private void checkChanges() {
+        h.removeCallbacks(mirrorCheck);
+        if (Cars.loadFlow(app).busy()) { h.postDelayed(mirrorCheck, PARK_CHECK_DELAY_MS); return; }   // a Load is changing the settings right now: look when it is done
         Profile a = Cars.active(app);
         if (a == null || !a.offerSaveChanges) return;
         boolean pendingMove = !Cars.loader(app).queued().isEmpty();
         boolean unanswered = Cars.changeDetector.waiting() != null;
         java.util.Map<com.chrisfriday.driverprofiles.profiles.Setting, java.util.Map<String, Object>> now = com.chrisfriday.driverprofiles.profiles.ChangeDetector.readings(a, car);
         long wait = Cars.changeDetector.holdTiltedMirrors(now, android.os.SystemClock.elapsedRealtime());
-        h.removeCallbacks(mirrorCheck);
         if (wait > 0 && car.state().isParked()) h.postDelayed(mirrorCheck, wait);   // look again once the mirrors are back up
         com.chrisfriday.driverprofiles.profiles.ChangeDetector.Prompt pr = Cars.changeDetector.check(a, car.state(), pendingMove, now);
         if (pr != null) ChangesPromptActivity.ask(app);   // up already, it takes in the new question

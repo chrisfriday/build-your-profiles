@@ -53,7 +53,7 @@ One of the seven driver-assistance Settings a Profile can switch off at a Drive 
 _Avoid_: ADAS warning, nag
 
 **Restore**:
-Putting an Alert back on, in the mode it had before the app switched it off.
+Putting an Alert back on, in the mode it had before the app switched it off. Lane assist goes back on in the mode the driver chose instead: Alert is warning only, and Assist steers the way it did before.
 _Avoid_: Undo, re-enable, back on
 
 **Remembered mode**:
@@ -93,11 +93,11 @@ What this car's ambient lighting has: its colour tier (7, 31, 64 or 127 colours)
 _Avoid_: Palette (that is the list of colours of one tier), capability
 
 **Arrival**:
-The moment a driver gets into the car, as far as the app can tell: a key unlock, a phone joining Bluetooth, an NFC tag tap, a phone on the hotspot, power on, or a memory-slot recall. An Arrival ends in one of three outcomes: **Load now** (the Profile is Loaded straight away), **Show picker** (the driver chooses, with a preselected Profile), or **Skip** (the app stays out of the way, for example the car is not parked). With the floating picker and the car on, every Arrival shows it, whatever was loaded recently. With the full screen picker, a repeat of the same driver and key, or a screen wake shortly after a Load that identifies nobody, is Skipped as the same session; switching the car off ends that session. The log still says "start-up".
+The moment the car comes on. The app does not try to tell who is driving. An Arrival ends in one of two outcomes: **Show picker** (the floating picker, with the last driver highlighted) or **Skip** (the car is off, or the app may not draw over other apps). Every switch-on shows the picker, whatever the gear or special mode, and whoever was loaded before. The log still says "start-up".
 _Avoid_: Start-up (except in the log line), login, detection
 
 **Arrival sequence**:
-The wait and the order of it between a sign of an Arrival and the decision: a key unlock or tag tap is checked 1.5 s later, so a phone's Bluetooth can join first; power on and a screen wake are checked unless one was made in the last two minutes and the car has not been switched off since; a check made before the car has said what it is doing waits 2 s and looks again, up to ten times, then decides anyway; a memory-slot recall is carried out at once; with the floating picker, the app starting while the car is on is checked like a power on. Switching the car off drops a check that is still waiting. The decision itself is the Arrival's.
+The wait and the order of it between a sign of an Arrival (power on, a screen wake, the app starting with the car on) and the decision. A sign is checked 1.5 s later. A sign within two minutes of the last check is the same Arrival, unless the car has been switched off since or that check found the car off (the screen often wakes before the car is on). A screen wake while the car is being driven is passed over. A check made before the car has said what it is doing waits and looks again, up to ten times, then decides anyway. The app starting keeps looking for that first reading until it gets one. Switching the car off drops a check that is still waiting. The decision itself is the Arrival's.
 _Avoid_: Start-up flow (except in the log line), debounce
 
 **Navigation**:
@@ -105,19 +105,15 @@ Which screen of the app is showing and the rules that follow: Drivers is home an
 _Avoid_: Router, screen stack
 
 **App setting**:
-One of the app's own choices, not a Profile's: which backend, whether seat and mirror movement is on, the driving side, which detection sources listen, how the picker looks. Kept on the device, the same for every driver.
-_Avoid_: Preference (a Profile has its own preferences, such as auto-load), global setting
+One of the app's own choices, not a Profile's: which backend, whether seat and mirror movement is on, the driving side. Kept on the device, the same for every driver.
+_Avoid_: Preference (a Profile has its own preferences, such as offering to save changes), global setting
 
 **Home screen card**:
 The card on the car's home screen with the drivers loaded most recently (two to four) and a way into the app. A tap on a driver is a Load, the same as choosing them in the app. It is drawn by the app and shown by the **card add-on**, a second app under a package name the car's home screen accepts, which Settings installs and removes. Not the app's plain shortcut on the same strip, which only opens the app.
 _Avoid_: Widget (except in code), chip, tile
 
-**Ask even when sure**:
-The App setting that shows the full screen start-up picker even when an Arrival identified the driver clearly; its countdown then Loads that driver. The floating picker is shown on every Arrival anyway.
-_Avoid_: Always show picker, picker mode (the per-Profile choice it replaced)
-
 **Your phone**:
-The one paired phone a Profile names as its driver's. A Load asks the car to prefer and connect it, and, once **Check settings** has moved CarPlay between two phones on this car, moves CarPlay to it too (see **CarPlay phone**). It is not a key (keys say who has arrived).
+The one paired phone a Profile names as its driver's. A Load asks the car to prefer and connect it, and, once **Check settings** has moved CarPlay between two phones on this car, moves CarPlay to it too (see **CarPlay phone**). It does not say who is driving.
 _Avoid_: Preferred phone (except in the spec's table), CarPlay phone
 
 **CarPlay phone**:

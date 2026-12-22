@@ -103,6 +103,23 @@ public class MovementTest {
         for (int i = 0; i < 40; i++) stuck.sched.advance(100);
         check(stuck.car.sent.get(stuck.car.sent.size() - 1).equals("jog 0") && stuck.problems.size() == 1 && stuck.problems.get(0) != null, "held: a seat that does not move is let go and reported");
 
+        // a newer move on the same axis: the old one lets go once, at the take-over, and never again once the new one has pressed
+        Rig over = new Rig(true, new float[] {40}, Movement.Axis.held("backrest", "getSeatbackrestPostionDriver"));
+        over.car.speed = 1;
+        over.mv.write(m("backrest", 90));
+        over.sched.advance(100); over.car.motorStep();
+        over.mv.write(m("backrest", 10));
+        over.sched.advance(150);
+        check(over.car.sent.equals(java.util.Arrays.asList("press 0 1", "jog 0", "press 0 2")), "held: a newer move is not let go by the one before it: " + over.car.sent);
+        Rig halted = new Rig(true, new float[] {40}, Movement.Axis.held("backrest", "getSeatbackrestPostionDriver"));
+        halted.car.speed = 1;
+        halted.mv.write(m("backrest", 90));
+        halted.sched.advance(100); halted.car.motorStep();
+        halted.mv.halt();
+        int sentByHalt = halted.car.sent.size();
+        halted.sched.advance(5_000);
+        check(halted.car.sent.get(1).equals("jog 0") && halted.car.sent.size() == sentByHalt, "held: a stop lets go at once, and nothing follows: " + halted.car.sent);
+
         // the rules before a move starts: each refusal sends nothing
         Rig a = new Rig(true, new float[] {10, 10, 10}, seat());
         a.car.enabled = false;

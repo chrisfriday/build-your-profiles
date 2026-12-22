@@ -86,23 +86,33 @@ public final class ProfileLoader implements LateReport {
     // queued movement for the current load only (spec 4.4)
     private Result current;
     private Profile currentProfile;
-    private List<Setting> queue = new ArrayList<>();
+    private volatile List<Setting> queue = new ArrayList<>();   // never changed in place, so a screen can read it during a Load
     private long queueStart;
-    private String notApplied;   // "Seat/mirrors not applied"; belongs to notAppliedFor's profile
-    private String notAppliedFor;
+    /** "Seat/mirrors not applied", and the profile it belongs to. */
+    private static final class Notice {
+        final String profileId, text;
+        Notice(String profileId, String text) { this.profileId = profileId; this.text = text; }
+    }
+    private volatile Notice notApplied;
+    /** The last Load that finished: what the screens show. {@link #current} may be one still being made. */
+    private volatile Result finished;
 
     public ProfileLoader(CarBackend car) {
         this.car = car;
     }
 
-    public synchronized Result current() { return current; }
+    // What the screens ask. None of these waits for a Load in progress: a slow car would freeze the screen that asks.
+
+    /** The last Load that finished, or null. */
+    public Result current() { return finished; }
 
     /** Non-null when that profile's load was cleared with items unapplied; its profile screen shows it. */
-    public synchronized String notAppliedNotice(String profileId) {
-        return profileId != null && profileId.equals(notAppliedFor) ? notApplied : null;
+    public String notAppliedNotice(String profileId) {
+        Notice n = notApplied;
+        return n != null && profileId != null && profileId.equals(n.profileId) ? n.text : null;
     }
 
-    public synchronized List<Setting> queued() { return new ArrayList<>(queue); }
+    public List<Setting> queued() { return new ArrayList<>(queue); }
 
     /**
      * Load a profile. Non-movement settings are always applied (unless a special mode controls them);
@@ -115,9 +125,27 @@ public final class ProfileLoader implements LateReport {
      *        identified, or the car already moved them itself after a memory-slot recall)
      */
     public synchronized Result load(Profile p, long now, boolean allowMovement) {
+        working = true;
+        try {
+            Result r = make(p, now, allowMovement);
+            finished = r;
+            return r;
+        } finally { caughtUp(now); }
+    }
+
+    /** A Load or an Undo is writing to the car. What the car says meanwhile is acted on when it is done: its events come on the main thread, which must not wait here. */
+    private volatile boolean working, missedTick, missedOff;
+
+    private void caughtUp(long now) {
+        working = false;   // before looking: an event that still saw it true has left its mark by now
+        if (missedOff) { missedOff = false; missedTick = false; clearQueue("car switched off", true); }
+        if (missedTick) { missedTick = false; tick(now); }
+    }
+
+    private Result make(Profile p, long now, boolean allowMovement) {
         clearQueue("another profile loaded", true);
         Result r = new Result(p, now);
-        if (p.id.equals(notAppliedFor)) { notApplied = null; notAppliedFor = null; }
+        if (notApplied != null && p.id.equals(notApplied.profileId)) notApplied = null;
         current = r;
         currentProfile = p;
         CarState st = car.state();
@@ -169,7 +197,7 @@ public final class ProfileLoader implements LateReport {
             if (weather && r.failures.containsKey(s)) r.notes.add("seat by weather: the car refused, " + r.failures.get(s));
         }
         if (!movement.isEmpty()) {
-            queue.addAll(movement);
+            queue = new ArrayList<>(movement);   // empty until now: cleared above
             queueStart = now;
             r.queued.addAll(movement);
             drain(now);
@@ -178,14 +206,24 @@ public final class ProfileLoader implements LateReport {
     }
 
     /** Call when the car state changes or periodically; applies queued movement as soon as it is allowed. */
-    public synchronized void tick(long now) {
+    public void tick(long now) {
+        if (working) { missedTick = true; if (working) return; missedTick = false; }
+        tickNow(now);
+    }
+
+    private synchronized void tickNow(long now) {
         if (queue.isEmpty()) return;
         if (now - queueStart > QUEUE_TTL_MS) { clearQueue("10 minutes passed", true); return; }
         if (car.state().power == CarState.Power.OFF) { clearQueue("car switched off", true); return; }
         drain(now);
     }
 
-    public synchronized void onPowerOff() { clearQueue("car switched off", true); }
+    public void onPowerOff() {
+        if (working) { missedOff = true; if (working) return; missedOff = false; }
+        switchedOff();
+    }
+
+    private synchronized void switchedOff() { clearQueue("car switched off", true); }
 
     /** Nobody is the loaded driver any more: moves still waiting for Park are dropped (that driver's page says so), and the load goes quiet. */
     synchronized void nobody() {
@@ -201,16 +239,18 @@ public final class ProfileLoader implements LateReport {
             if (!st.movementAllowed()) return;
             Setting s = queue.get(0);
             if (st.mode != null && st.mode.controls(s)) {
-                queue.remove(0);
+                dropFirst();
                 current.queued.remove(s);
                 current.skippedForMode.add(s);
                 continue;
             }
-            queue.remove(0);
+            dropFirst();
             current.queued.remove(s);
             writeOne(s, currentProfile.settings.get(s.key).config, current);
         }
     }
+
+    private void dropFirst() { queue = new ArrayList<>(queue.subList(1, queue.size())); }
 
     private java.util.function.Consumer<Result> lateListener = r -> { };
 
@@ -242,8 +282,7 @@ public final class ProfileLoader implements LateReport {
     /** @param notify remember "Seat/mirrors not applied" for the profile screen (not wanted after an Undo) */
     private void clearQueue(String why, boolean notify) {
         if (notify && !queue.isEmpty()) {
-            notApplied = Lang.t("loader.notapplied", movementLabel(queue));
-            notAppliedFor = current == null ? null : current.profileId;
+            notApplied = new Notice(current == null ? null : current.profileId, Lang.t("loader.notapplied", movementLabel(queue)));
         }
         queue = new ArrayList<>();
     }
@@ -326,11 +365,16 @@ public final class ProfileLoader implements LateReport {
 
     /**
      * Undo one Load that took more than one try (a second one when the car connected late). Each Setting that any try applied goes back to what the
-     * earliest try that read it found, and no try's queued movement is left to run.
+     * earliest try that read it found, part by part, and no try's queued movement is left to run.
      * @param asked the result Undo was pressed on: it decides whether there is still time
      * @param tries every try of that Load, oldest first, {@code asked} among them
      */
     public synchronized List<Setting> undo(Result asked, List<Result> tries, long now) {
+        working = true;
+        try { return putBack(asked, tries, now); } finally { caughtUp(now); }
+    }
+
+    private List<Setting> putBack(Result asked, List<Result> tries, long now) {
         List<Setting> done = new ArrayList<>();
         if (!asked.undoAvailable(now)) return done;
         Map<Setting, Map<String, Object>> before = new java.util.EnumMap<>(Setting.class);
@@ -338,7 +382,10 @@ public final class ProfileLoader implements LateReport {
         for (Result t : tries) {
             t.undone = true;
             if (t == current) clearQueue("undone", false);
-            for (Map.Entry<Setting, Map<String, Object>> e : t.snapshot.entrySet()) before.putIfAbsent(e.getKey(), e.getValue());
+            for (Map.Entry<Setting, Map<String, Object>> e : t.snapshot.entrySet()) {
+                Map<String, Object> b = before.computeIfAbsent(e.getKey(), k -> new LinkedHashMap<>());
+                for (Map.Entry<String, Object> f : e.getValue().entrySet()) b.putIfAbsent(f.getKey(), f.getValue());   // a part the car could not give the first time comes from the next
+            }
             applied.addAll(t.applied);
         }
         CarState st = car.freshState();

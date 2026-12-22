@@ -105,6 +105,9 @@ public final class ValidationStore {
         save();
     }
 
+    /** Put a mark back as it was, the car software it was made on included: a check that was not finished must not make an old mark look new. */
+    public synchronized void putBack(Setting s, String field, Entry was) { entries.put(key(s, field), was); save(); }
+
     public synchronized void remove(Setting s, String field) { entries.remove(key(s, field)); save(); }
 
     public synchronized void clear() { entries.clear(); save(); }

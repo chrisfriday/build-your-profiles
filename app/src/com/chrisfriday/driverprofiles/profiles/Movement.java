@@ -79,6 +79,29 @@ public final class Movement implements CarBackend.Capability {
     private boolean known;
     private volatile int generation;
     private volatile Map<Integer, Integer> travelling;
+    /** The move whose button is down, or null. Only that move, or whatever takes over from it, lets go: an older one waking late must not stop a newer one. */
+    private Hold down;
+
+    /** A new move or a stop takes over from whatever was moving: a button still held is let go here, once. @return the new move's number */
+    private synchronized int takeOver() {
+        generation++;
+        if (down != null) { car.jog(down.axis); down = null; }
+        return generation;
+    }
+
+    /** @return false when a newer move has taken over: nothing was pressed */
+    private synchronized boolean press(Hold h) throws CarBackend.CarException {
+        if (h.gen != generation) return false;
+        down = h;
+        car.press(h.axis, h.direction);
+        return true;
+    }
+
+    private synchronized void letGo(Hold h) {
+        if (h.gen != generation) return;   // let go when it was taken over from
+        down = null;
+        car.jog(h.axis);
+    }
 
     /** @param parkRules seat and mirrors: only in Park, at a standstill, door shut, behind the Settings switch; the sunshade is not */
     public Movement(Setting s, Car car, Scheduler scheduler, Outcomes outcomes, Consumer<String> log, boolean parkRules, Axis... axes) {
@@ -139,7 +162,7 @@ public final class Movement implements CarBackend.Capability {
             position(i);   // every axis must read sanely before any is commanded
             targets.put(i, Math.max(0, Math.min(100, ((Number) v.get(axes[i].field)).intValue())));
         }
-        final int gen = ++generation;   // a newer write takes over from an older move
+        final int gen = takeOver();   // a newer write takes over from an older move
         travelling = targets;
         boolean held = false;
         for (int i : targets.keySet()) held |= axes[i].held;
@@ -215,32 +238,32 @@ public final class Movement implements CarBackend.Capability {
             h.direction = target > p ? 1 : 2;
             h.best = p;
             h.progressed = h.pressed = scheduler.now();
-            car.press(h.axis, h.direction);
+            if (!press(h)) return;
             scheduler.after(HOLD_POLL_MS, new Runnable() { @Override public void run() { holding(h); } });
         } catch (CarBackend.CarException e) { failed(h, e); }
     }
 
-    /** While the button is down. A newer move or a halt lets go here too. */
+    /** While the button is down. A newer move or a halt has let go already ({@link #takeOver}). */
     private void holding(final Hold h) {
         final int i = h.axis;
-        if (h.gen != generation) { car.jog(i); return; }
+        if (h.gen != generation) return;
         if (parkRules) {
             CarState st = car.freshState();
-            if (!st.movementAllowed()) { car.jog(i); end(h.gen, Lang.t("move.stopped.why", cap(whyNot(st)))); return; }
+            if (!st.movementAllowed()) { letGo(h); end(h.gen, Lang.t("move.stopped.why", cap(whyNot(st)))); return; }
         }
         try {
             float p = position(i);
             int up = h.direction == 1 ? 1 : -1;
             long now = scheduler.now();
             if ((h.targets.get(i) - p) * up <= LEAD) {
-                car.jog(i);
+                letGo(h);
                 scheduler.after(SETTLE_MS, new Runnable() { @Override public void run() { startHold(h); } });
                 return;
             }
             if ((p - h.best) * up < -1) throw new CarBackend.CarException(axes[i].getter + " went the wrong way");
             if ((p - h.best) * up >= 0.5f) { h.best = p; h.progressed = now; }
-            if (now - h.progressed >= STALL_MS || now > h.until) { car.jog(i); short_(h, p); return; }
-            if (now - h.pressed >= REPEAT_MS) { car.press(i, h.direction); h.pressed = now; }
+            if (now - h.progressed >= STALL_MS || now > h.until) { letGo(h); short_(h, p); return; }
+            if (now - h.pressed >= REPEAT_MS) { if (!press(h)) return; h.pressed = now; }
             scheduler.after(HOLD_POLL_MS, new Runnable() { @Override public void run() { holding(h); } });
         } catch (CarBackend.CarException e) { failed(h, e); }
     }
@@ -250,7 +273,7 @@ public final class Movement implements CarBackend.Capability {
     }
 
     private void failed(Hold h, CarBackend.CarException e) {
-        car.jog(h.axis);
+        letGo(h);
         end(h.gen, Lang.t("move.stopped.error", Lang.detail(cap(e.getMessage()))));
     }
 
@@ -258,7 +281,7 @@ public final class Movement implements CarBackend.Capability {
     public void halt() {
         Map<Integer, Integer> t = travelling;
         if (t == null) return;
-        generation++;   // the watch of that move ends with it
+        takeOver();   // the watch of that move ends with it
         travelling = null;
         stop(t);
     }
@@ -294,7 +317,7 @@ public final class Movement implements CarBackend.Capability {
     private void recall(final int slot) throws CarBackend.CarException {
         if (!car.mayRecall()) throw new CarBackend.CarException("this car has no seat memory to recall");
         for (int i = 0; i < axes.length; i++) position(i);   // every axis must read sanely before the car is told to move
-        final int gen = ++generation;
+        final int gen = takeOver();
         car.recall(slot);
         outcomes.moving(s);
         log.accept("movement " + s + " recall position " + slot + " started");

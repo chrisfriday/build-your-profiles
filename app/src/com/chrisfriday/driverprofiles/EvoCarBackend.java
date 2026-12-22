@@ -62,7 +62,7 @@ final class EvoCarBackend implements CarBackend, RawCapabilities {
         return c;
     }
 
-    /** True for the driver-assistance settings: the app can only switch them off once or put them back (ProfileService.requestAlert), never choose a mode. */
+    /** True for the driver-assistance settings: the app switches them off once or puts them back (ProfileService.requestAlert), so only Off is a value to test. */
     @Override public synchronized boolean offOnly(Setting s) { return com.chrisfriday.driverprofiles.profiles.Alerts.is(s); }
 
     @Override public String fieldWord(Setting s, String field) { return EvoWire.word(s, field); }

@@ -28,7 +28,7 @@ public class SettingRowTest {
             if (in != null) {
                 inline++;
                 check(s.fields.length == 1 && s.fields[0] == in, s + ": an inline field is the Setting's only field");
-                check(!s.readOnlySaved, s + ": an inline Setting is not last-used or read-only");
+                check(!s.readOnlySaved, s + ": an inline Setting is not read-only");
             }
             Setting.Field on = SettingRow.onField(s);
             if (on != null) check(on.kind == Setting.Field.Kind.SWITCH && on.key.equals("on"), s + ": an on field is a switch called on");
@@ -39,7 +39,7 @@ public class SettingRowTest {
 
         // the ones with their own editor never sit inline
         check(SettingRow.inlineField(Setting.AMBIENT) == null && SettingRow.inlineField(Setting.HUD) == null && SettingRow.inlineField(Setting.SUNSHADE) == null, "ambient, HUD and sunshade have their own editors");
-        check(SettingRow.inlineField(Setting.CLIMATE) == null && SettingRow.onField(Setting.CLIMATE) == null, "last-used climate has neither an inline field nor an on in the row");
+        check(SettingRow.inlineField(Setting.CLIMATE) == null && SettingRow.onField(Setting.CLIMATE) == null, "climate has neither an inline field nor an on in the row");
 
         // buttons
         check(SettingRow.offersSaveCurrent(Setting.AMBIENT) && SettingRow.offersSaveCurrent(Setting.HUD) && SettingRow.offersSaveCurrent(Setting.SUNSHADE), "ambient, HUD, sunshade can save the current value");

@@ -26,7 +26,7 @@ public class AlertRoundTest {
         Rig() { ds.onStart(sched.now()); }
         void run(boolean kill, Setting... set) {
             done = null;
-            round.run(Arrays.asList(set), kill, "test", o -> done = o);
+            round.run(Arrays.asList(set), kill, null, "test", o -> done = o);
         }
         int writeCount(String w) { int n = 0; for (String x : car.writes) if (x.equals(w)) n++; return n; }
     }
@@ -122,6 +122,19 @@ public class AlertRoundTest {
         i.car.dmsReady = true;
         i.round.dmsConnected();
         check(i.car.writes.equals(Arrays.asList("dms=1")), "DMS restore not ready: sends 1 when it binds");
+
+        // lane assist in a chosen mode: on, but in the wrong mode at 1.2 s, is written once more; in the right one it is not
+        Rig lw = new Rig();
+        lw.car.lane = 3; lw.car.keepsLane = true;
+        lw.round.run(Arrays.asList(Setting.ADAS_LANE), false, Alerts.LANE_ALERT, "test", o -> lw.done = o);
+        lw.sched.advance(AlertRound.REPORT_MS);
+        check(lw.writeCount("LANE=2") == 2 && lw.car.writes.size() == 2, "lane Alert: still steering at 1.2 s, so written a second time: " + lw.car.writes);
+        Rig lr = new Rig();
+        lr.car.lane = 3; lr.car.keepsLane = true;
+        lr.round.run(Arrays.asList(Setting.ADAS_LANE), false, Alerts.LANE_ALERT, "test", o -> lr.done = o);
+        lr.car.lane = 1;   // the car took it
+        lr.sched.advance(AlertRound.REPORT_MS);
+        check(lr.car.writes.equals(Arrays.asList("LANE=2")), "lane Alert: it took, so no second write: " + lr.car.writes);
 
         // a mixed set reports in the order given
         Rig m = new Rig();

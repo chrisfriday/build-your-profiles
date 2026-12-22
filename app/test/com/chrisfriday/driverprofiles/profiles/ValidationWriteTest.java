@@ -49,10 +49,12 @@ public class ValidationWriteTest {
     static final class Bench {
         final Port port = new Port();
         final Seat seat = new Seat();
-        final ValidationStore store = new ValidationStore(null);
+        final ValidationStore store;
         final Map<Setting, CarBackend.Capability> raw = new java.util.EnumMap<>(Setting.class);
         final ProfileLoader loader;
-        Bench() {
+        Bench() { this(new ValidationStore(null)); }
+        Bench(ValidationStore st) {
+            store = st;
             for (Setting s : new Setting[]{Setting.CLIMATE, Setting.ADAS_SPEED_WARN})
                 raw.put(s, new PartsCapability(s, s == Setting.ADAS_SPEED_WARN ? new java.util.ArrayList<PartsCapability.Part>(EvoWire.parts(s)) : BydParts.parts(s), port, PartsCapability.Policy.STRICT, x -> { }, false, BydParts.notCompared(s)));
             raw.put(Setting.SEAT_POSITION, seat);

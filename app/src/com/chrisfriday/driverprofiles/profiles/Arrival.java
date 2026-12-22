@@ -4,7 +4,8 @@ import java.io.IOException;
 
 /**
  * An Arrival: the moment the car comes on. The app does not try to tell who is driving: it puts the floating picker up
- * and the driver taps their name (or opens the app and picks there). Pure Java: the caller supplies the clock and the
+ * and the driver taps their name (or opens the app and picks there). Every switch-on gets the picker, whatever gear or
+ * mode the car is in by the time it is asked: only a car that is off, or an app that may not draw over others, goes without. Pure Java: the caller supplies the clock and the
  * car state in {@link Facts}, and carries out the {@link Decision}. Every method is synchronized, so one decision reads
  * one snapshot of the state.
  */
@@ -50,10 +51,8 @@ public final class Arrival {
     /** What to do now the car has come on. */
     public synchronized Decision decide(ProfileStore store, Facts f) throws IOException {
         Decision out;
-        if (f.state.mode != null) out = new Decision(Kind.SKIP, null, "skip: " + f.state.mode.label() + " mode is on");
-        else if (f.state.power == CarState.Power.OFF) out = new Decision(Kind.SKIP, null, "skip: the car is off");
+        if (f.state.power == CarState.Power.OFF) out = new Decision(Kind.SKIP, null, "skip: the car is off");
         else if (!f.floating) out = new Decision(Kind.SKIP, null, "skip: the floating picker is not allowed, pick in the app");
-        else if (!f.state.isParked()) out = new Decision(Kind.SKIP, null, "skip: not parked, picker not shown");
         else out = new Decision(Kind.SHOW_PICKER, store.lastUsedId(), "picker: floating, last driver highlighted");
         out.answersSwitchOn = out.kind != Kind.SKIP;
         lastDecision = out.summary;

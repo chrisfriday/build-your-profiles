@@ -30,6 +30,7 @@ public class AlertTickTest {
         boolean ready = true, dmsReady = true, dmsAccepts = true;
         int power = AlertTick.POWER_ON_RAW, seatD = 0, seatP = 0;
         int lane = 0, tone = 1, slw2d5 = Alerts.Readings.NONE, slw2b4 = Alerts.Readings.NONE, cpd = Alerts.CPD_OFF, fctb = 0, elka32f = 0, elka2f0 = 0, aeb = 0;
+        boolean keepsLane = false;   // lane assist ignores what it is sent
         int connects = 0, reads = 0, carStateReads = 0, dmsConnects = 0, dmsQueries = 0;
         final List<String> writes = new ArrayList<>();
         public boolean ready() { return ready; }
@@ -44,7 +45,7 @@ public class AlertTickTest {
         public int setSeatFan(boolean driver, int level) { writes.add("seat " + (driver ? "D" : "P") + level); if (driver) seatD = level; else seatP = level; return 0; }
         public int write(AlertTick.Line line, int value) {
             writes.add(line + "=" + value);
-            if (line == AlertTick.Line.LANE) lane = 0;   // the car takes the write
+            if (line == AlertTick.Line.LANE && !keepsLane) lane = 0;   // the car takes the write
             return 0;
         }
         public boolean dmsReady() { return dmsReady; }

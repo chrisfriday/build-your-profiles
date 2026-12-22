@@ -135,6 +135,20 @@ public class CheckRunTest {
             check(was.equals(car.read().get("sync")), "and puts the setting back");
         }
         {
+            // a mark from before a car update stays one, when its check is skipped half way
+            ValidationStore st = new ValidationStore(null, "new");
+            ValidationStore.Entry old = new ValidationStore.Entry();
+            old.state = ValidationStore.State.VALIDATED; old.software = "old"; old.at = 5; old.note = "then";
+            st.putBack(Setting.CLIMATE, "sync", old);
+            ValidationWriteTest.Bench b = new ValidationWriteTest.Bench(st);
+            Owner o = new Owner(b.raw.get(Setting.CLIMATE), "sync");
+            o.wrote = CheckRun.Answer.SKIP;
+            CheckRun.Result r = run(b, o, new ArrayList<>());
+            ValidationStore.Entry now = st.get(Setting.CLIMATE, "sync");
+            check(r.outcome == CheckRun.Outcome.SKIPPED && now.state == ValidationStore.State.VALIDATED && st.stale(now) && st.staleCount() == 1 && now.at == 5 && "then".equals(now.note),
+                    "a skipped re-check leaves an old mark old: " + r.outcome + " " + now.state + " " + now.software);
+        }
+        {
             ValidationWriteTest.Bench b = new ValidationWriteTest.Bench();
             Owner o = new Owner(b.raw.get(Setting.CLIMATE), "sync");
             o.skipWhenWaiting = true;

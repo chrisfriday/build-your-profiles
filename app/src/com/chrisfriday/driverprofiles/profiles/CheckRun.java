@@ -359,7 +359,7 @@ public final class CheckRun {
     private void takeBack(Track t) {
         ValidationStore.Entry b = t.before;
         if (b == null) store.remove(t.s.setting, t.f.key);
-        else store.mark(t.s.setting, t.f.key, b.state, b.how, b.tolerance, b.note, b.at);
+        else store.putBack(t.s.setting, t.f.key, b);
         record.mark(t.s.setting, t.f.key, b == null ? null : b.state, "the check was not finished");
     }
 

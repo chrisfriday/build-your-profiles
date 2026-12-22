@@ -53,6 +53,16 @@ public class CaptureTest {
         Profile.Entry e = new Profile.Entry();
         check(Capture.save(car, Setting.CLIMATE, e) == Capture.Result.READ && e.ticked && e.config.equals(m("fan", 3)), "save: ticked, the car's value");
 
+        // save: a part the car did not give stays as saved, and an answer with nothing in it is no answer
+        Profile.Entry part = new Profile.Entry();
+        part.config = m("fan", 1, "driverVent", "low", "recall", 2);
+        check(Capture.save(car, Setting.CLIMATE, part) == Capture.Result.READ && part.config.equals(m("fan", 3, "driverVent", "low")), "save: a part the car did not give stays as saved: " + part.config);
+        car.capability(Setting.CLIMATE).value = m();
+        Profile.Entry empty = new Profile.Entry();
+        empty.config = m("fan", 1);
+        check(Capture.save(car, Setting.CLIMATE, empty) == Capture.Result.UNREADABLE && !empty.ticked && empty.config.equals(m("fan", 1)), "save: an empty reading changes nothing");
+        check(Capture.initial(car, Setting.CLIMATE, new Profile.Entry()) == Capture.Result.UNREADABLE, "initial: an empty reading is unreadable");
+
         // save, unreadable: nothing changes
         car.capability(Setting.CLIMATE).readable = false;
         Profile.Entry u = new Profile.Entry();
@@ -130,7 +140,7 @@ public class CaptureTest {
         mv.capability(Setting.SUNSHADE).writeFails = "the car didn't answer";
         check(MoveNow.run(mv, Setting.SUNSHADE, shade).equals(Lang.t("panel.move.failed") + " The car didn't answer."), "move now: a failed write says so, the reason capitalised");
 
-        // all: every supported Setting is saved; one that cannot be read is unticked; last-used Settings stay on "last used"
+        // all: every supported Setting is saved; one that cannot be read is unticked
         Car every = new Car();
         for (Setting x : Setting.values()) if (x != Setting.REGEN && x != Setting.CLIMATE) every.capability(x).supported = true;
         every.capability(Setting.REGEN).supported = false;

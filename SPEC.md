@@ -48,7 +48,7 @@ Selection is `profiles/BuildPolicy.backend`. Debug builds use the fake car unles
 
 The rules live in plain Java modules under `app/src/com/chrisfriday/driverprofiles/profiles/`, each with a small interface and a unit test that runs on a Mac (`app/test/run.sh`). The Android classes call them and draw the result. The main ones:
 
-- `LoadFlow` (who is loaded), `Capture` (reading the car into a profile), `ChangeDetector` (what changed during a drive), `Arrival` and `ArrivalSequence` (when to ask who is driving), `PickerDismissal`.
+- `LoadFlow` (who is loaded), `Capture` (reading the car into a profile), `ChangeDetector` (what changed during a drive), `Arrival` and `ArrivalSequence` (when to ask who is driving), `StartupPickerRule` (what the car does to the picker once up), `PickerDismissal`.
 - `PartsCapability` and `SealionPartsPort` (a setting made of several car calls), `Wire` (every number sent to the car, with how far it is trusted), `Gates` (every fitment question), `CarReads` (every question the app asks the car).
 - `ValidationStore`, `ValidationWrite` and `BuildPolicy` (which settings a release build shows).
 
@@ -57,10 +57,10 @@ The rules live in plain Java modules under `app/src/com/chrisfriday/driverprofil
 - **The sunshade is exempt from the movement rules.** It applies when a profile loads in any gear and is not queued. A moving shade changes glare, not the driver's position or control, and BYD's own My Car screen lets it be operated while driving. It still needs the roof-type gate, a position reading in range, a read-back, and a watch until it arrives or 25 s pass.
 - **Seat and mirrors only move when** the gear is P, the speed is 0 and the driver's door is shut. The move stops at once if the gear leaves P, the door opens or the car stops answering. A car that has once answered for the driver's door and then gives no answer is treated as having the door open. (A car that has never answered for it keeps moving, since the reading may not exist there.) The car gives an ordinary app **no signal that a manual seat or mirror switch is in use**, so the app cannot give way to it.
 - **Safety systems** (AEB, cross traffic brake, lane keeping, child detection, blind spot detection, door open warning, the collision and cross traffic warnings, spoken alerts) are never touched unless the driver adds them, and each asks for confirmation.
-- **The picker never covers the reverse camera, a warning or driving.** It dismisses itself when the car leaves Park.
+- **The picker never covers the reverse camera.** It steps aside while the car is in Reverse and comes back after.
 - **A load while moving** applies everything except the seat and mirrors, and holds those for the next stop in Park. The wait is cleared by another load, by Guest, by switching the car off, or after 10 minutes.
 - **Every write is read back.** A mismatch is shown, not ignored.
-- **A special car mode** (camping, nap, baby, car wash) is never fought: no picker, no automatic load, no save prompt.
+- **A special car mode** (camping, nap, baby, car wash) is never fought: no automatic load, no save prompt. The picker still asks at switch-on.
 - When a loaded profile turns off a safety system, the "Loaded" bubble names it.
 
 ## 5. Screens
@@ -91,7 +91,7 @@ The car has no camera an app can use. The app starts a small temporary web serve
 
 ### 7.2 Offering to save changes
 
-A profile is applied once, at the start of a drive. After that the driver is in charge: the app never forces a setting back. When the car is next in Park and a setting the profile manages differs, a prompt lists each change with a tick box: **Save N changes**, **Not now** or **Don't ask again**. Safety systems start unticked. A question waits until it is answered. When the car turns recirculation on by itself as it is parked (its Auto Internal Circulation upon Parking is on), that is not offered as a change. Ticking the driver seat position, or saving seat and mirror positions, offers to turn off the car's Automatic Driver Seat, because it can interfere when a saved position is restored. The driver may leave it on.
+A profile is applied once, at the start of a drive. After that the driver is in charge: the app never forces a setting back. When the car is next in Park and a setting the profile manages differs, a prompt lists each change with a tick box: **Save N changes**, **Not now** or **Don't ask again**. Safety systems start unticked. A question waits until it is answered. When the car turns recirculation on by itself as it is parked (its Auto Internal Circulation upon Parking is on), that is not offered as a change. Turning it off is. A value the car could not give when a change is saved stays as it was in the profile. Ticking the driver seat position, or saving seat and mirror positions, offers to turn off the car's Automatic Driver Seat, because it can interfere when a saved position is restored. Turning it off also turns it off in the profile, so the next load does not switch it on again. The driver may leave it on.
 
 ### 7.3 Seat by weather
 
@@ -107,10 +107,10 @@ The app does not try to recognise the driver. The car does not tell an ordinary 
 
 ### 8.1 The start-up picker
 
-- It shows when the car comes on while parked: the car switching on, the screen waking, or the app starting with the car already on. Every switch-on asks.
+- It shows every time the car comes on: the car switching on, the screen waking, or the app starting with the car already on. The gear and any special mode make no difference. A screen wake while the car is being driven is not a switch-on. The screen can also wake before the car is on: that shows nothing, and the switch-on that follows still shows the picker.
 - It is a compact floating window over whatever is on screen with every profile and Guest, the last driver highlighted. It loads nothing by itself and stays until someone taps a profile or Guest or closes it.
-- It does not show in a special mode, with the car off, or with the car not parked. Without the overlay permission the driver picks in the app.
-- It goes away on a load made anywhere else, when the car leaves Park or is rolling, switches off, or enters a special mode.
+- It does not show with the car off. Without the overlay permission the driver picks in the app.
+- It goes away on a tap, on a load made anywhere else, or when the car switches off. Driving off leaves it up. In Reverse it is hidden until the car leaves Reverse.
 - BYD's swipe-down quick panel draws above it.
 
 ## 9. Car settings

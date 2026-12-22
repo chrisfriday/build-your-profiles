@@ -61,6 +61,34 @@ public class AlertSwitchTest {
         Rig a = new Rig();
         check(a.sw.restore(Setting.ADAS_LANE) && a.writes().equals(l("LANE=4")), "lane: no Remembered mode, restore writes Both");
 
+        // lane assist in the mode a driver chose. Warning only is Warning only, whatever is remembered or on now
+        for (int now : new int[]{0, 1, 2, 3}) {
+            Rig w = new Rig();
+            w.car.lane = now;
+            w.read();
+            check(w.sw.restore(Setting.ADAS_LANE, Alerts.LANE_ALERT) && w.writes().equals(l("LANE=2")), "lane " + now + ": Alert writes Warning");
+        }
+        // Assist steers: as the car has it now, else as it was remembered, else Both, and never Warning
+        int[][] assist = {{2, 0, 5}, {3, 0, 4}, {2, 3, 5}, {0, 2, 5}, {0, 3, 4}, {1, 2, 5}, {0, 1, 4}, {1, 1, 4}, {0, 0, 4}, {1, 0, 4}};   // now, remembered (0 = nothing), write
+        for (int[] c : assist) {
+            Rig s = new Rig();
+            if (c[1] != 0) s.memory.putInt("snap_lane", c[1]);
+            s.car.lane = c[0];
+            s.read();
+            s.sw.restore(Setting.ADAS_LANE, Alerts.LANE_ASSIST);
+            check(s.writes().equals(l("LANE=" + c[2])), "lane " + c[0] + ", remembered " + c[1] + ": Assist writes " + c[2]);
+        }
+        // Alert over a car that steers keeps how it steered, so Undo (Assist) puts that back
+        Rig undo = new Rig();
+        undo.car.lane = 2;
+        undo.read();
+        undo.sw.restore(Setting.ADAS_LANE, Alerts.LANE_ALERT);
+        undo.car.lane = 1;
+        undo.read();
+        undo.writes();
+        undo.sw.restore(Setting.ADAS_LANE, Alerts.LANE_ASSIST);
+        check(undo.writes().equals(l("LANE=5")), "lane: Prevent, then Alert, then Assist is Prevent again");
+
         // lane assist: a kill when it is already off does not overwrite the Remembered mode with Off
         Rig b = new Rig();
         b.car.lane = 2;

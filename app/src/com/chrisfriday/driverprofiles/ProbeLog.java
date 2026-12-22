@@ -440,7 +440,7 @@ final class ProbeLog {
         else {
             String ids = idsIn("comfort", "setting"); List<String> cm = movedIn("comfort", COMFORT);
             v.add((ids.isEmpty() ? "NOT SEEN    " : "INFO         ") + "seat comfort events: setting callback ids " + (ids.isEmpty() ? "none" : ids) + "; readings that moved: " + (cm.isEmpty() ? "none" : String.join("; ", cm))
-                    + (ids.isEmpty() ? " (the app's 'last used' for seat heating then relies on the poll)" : " (match the ids to the readings: the app takes ANY setting event today)"));
+                    + (ids.isEmpty() ? " (the app then only sees a seat change when it polls)" : " (match the ids to the readings: the app takes ANY setting event today)"));
         }
         // 4. sunshade
         int se = idx("sunshade");

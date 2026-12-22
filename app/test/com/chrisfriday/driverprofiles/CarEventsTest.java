@@ -60,6 +60,20 @@ public class CarEventsTest {
         check(run(r(3, 1, 0, -1), r(3, 1, 0, 1)).isEmpty(), "an unknown lock reading is not an unlock");
         List<String> both = run(r(1, 1, 0, 2), r(3, 1, 0, 1));
         check(both.contains("power ON") && both.contains("unlock unknown null"), "power on and unlock in one step give both events");
+        // a reading the car did not give is compared across, from the last one it did
+        CarReading gap = CarEvents.remember(r(3, 1, 0, 2), r(-1, -1, 0, -1));
+        check(run(r(3, 1, 0, 2), r(-1, -1, 0, -1)).isEmpty(), "a failed read is no event itself");
+        List<String> over = run(gap, r(1, 4, 0, 1));
+        check(over.contains("power OFF") && over.contains("gear D 0") && over.contains("unlock unknown null"), "on, no answer, off: power, gear and unlock are all still seen: " + over);
+        check(run(gap, r(3, 1, 0, 2)).equals(Collections.singletonList("gear P 0")), "the same gear back after no answer is said again: a move waiting for Park is waiting for it");
+        gap = CarEvents.remember(gap, r(-1, -1, 0, -1));
+        check(run(gap, r(1, 1, 0, 2)).contains("power OFF"), "two failed reads in a row are bridged too");
+        check(run(CarEvents.remember(gap, r(3, 1, 0, 2)), r(3, 1, 0, 2)).isEmpty(), "and once it has answered, an unchanged reading is quiet again");
+        check(run(CarEvents.remember(null, r(-1, -1, 0, -1)), r(3, 4, 0, 1)).isEmpty(), "a car that has not answered yet: its first answer is no change");
+        CarReading shut = r(3, 1, 0, 2), none = r(3, 1, 0, 2), open = r(3, 1, 0, 2);
+        shut.doorLF = 0; open.doorLF = 1;
+        check(run(CarEvents.remember(shut, none), open).equals(Collections.singletonList("door open")), "door: opened across a failed read is seen");
+        check(run(CarEvents.remember(shut, none), shut).equals(Collections.singletonList("door closed")), "door: shut again after a failed read is said, since no answer counted as open");
         CarReading a = r(3, 1, 0, 2), b = r(3, 1, 0, 2);
         a.doorLF = 0; a.doorRF = 0; b.doorLF = 1; b.doorRF = 0;
         driverRight = false;
@@ -91,6 +105,8 @@ public class CarEventsTest {
         check(!CarEvents.stateOf(g, now, false).movementAllowed(), "state: a reading from the future (clock jump) is not trusted");
         g.wall = now - 5_000; g.gear = -1;
         check(!CarEvents.stateOf(g, now, false).movementAllowed(), "state: unknown gear is not parked");
+        g.gear = 2;
+        check(CarEvents.stateOf(g, now, false).gear == CarState.Gear.R, "state: Reverse is kept, so the picker knows to step aside");
         g.gear = 1; g.speed = 12;
         check(!CarEvents.stateOf(g, now, false).movementAllowed(), "state: P with speed 12 is not parked");
         g.speed = Float.NaN;

@@ -21,6 +21,9 @@ final class CarReading {
      *  saved or recalled, and which slot, is NOT known, so it is not turned into an event. -1 unknown. */
     int memSlot = -1;
 
+    /** This value was known before and the car did not give it this time (CarEvents.remember keeps the last one in its place). */
+    boolean gearMissed, doorLFMissed, doorRFMissed;
+
     long wall;
     float speed = Float.NaN;
     int gear = -1;

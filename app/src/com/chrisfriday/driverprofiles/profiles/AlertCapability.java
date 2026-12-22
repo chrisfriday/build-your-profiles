@@ -4,8 +4,8 @@ import java.util.Map;
 
 /**
  * One driver-assistance Alert as a Setting (spec 9.4 and 9.5): read from what the service has already read from the car ({@link AlertState}), and
- * written by asking the service ({@link DriveRequests}), which switches it off once or puts it back as it was. The app can only switch an Alert off or
- * restore it, never choose a mode; nothing keeps it that way afterwards. {@code asyncWrite} is true: the service applies the request a moment later.
+ * written by asking the service ({@link DriveRequests}), which switches it off once or puts it back as it was. Lane assist alone is put
+ * back in the mode the driver chose (Alert or Assist); nothing keeps an Alert that way afterwards. {@code asyncWrite} is true: the service applies the request a moment later.
  */
 public final class AlertCapability implements CarBackend.Capability {
     private final Setting setting;
@@ -32,9 +32,9 @@ public final class AlertCapability implements CarBackend.Capability {
         return Alerts.config(setting, v, Alerts.laneMode(state.readings));
     }
 
-    /** Off = switch it off once now; anything else = back to how it was. */
+    /** Off = switch it off once now; anything else = back to how it was, lane assist in the mode chosen. */
     @Override public void write(Map<String, Object> value) throws CarBackend.CarException {
-        requests.alert(setting, Alerts.isOff(setting, value));
+        requests.alert(setting, Alerts.isOff(setting, value), Alerts.modeOn(setting, value));
     }
 
     @Override public boolean asyncWrite() { return true; }

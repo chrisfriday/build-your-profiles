@@ -45,7 +45,7 @@ public class ArrivalTest {
         check(sam.id.equals(a.decide(store, new Arrival.Facts(PARKED, true)).preselectId), "a new last driver is highlighted instead");
 
         d = a.decide(store, new Arrival.Facts(MOVING, true));
-        check(d.kind == Arrival.Kind.SKIP && !d.answersSwitchOn(), "not parked: nothing is shown (the picker never covers the reverse camera)");
+        check(d.kind == Arrival.Kind.SHOW_PICKER && d.answersSwitchOn(), "already out of Park: the picker is still shown");
 
         d = a.decide(store, new Arrival.Facts(PARKED, false));
         check(d.kind == Arrival.Kind.SKIP, "no permission for the floating window: nothing is shown, the driver picks in the app");
@@ -55,7 +55,7 @@ public class ArrivalTest {
 
         CarState camping = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, SpecialMode.CAMPING);
         d = a.decide(store, new Arrival.Facts(camping, true));
-        check(d.kind == Arrival.Kind.SKIP && d.summary.contains("mode"), "a special mode: nothing is shown, and the summary says why");
+        check(d.kind == Arrival.Kind.SHOW_PICKER, "a special mode: the picker is still shown");
 
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         if (fails != 0) System.exit(1);

@@ -6,21 +6,35 @@ import java.util.Map;
 /**
  * The car's own Automatic Driver Seat (the Easy entry setting) moves the seat by itself when the door opens, and that interferes with putting a saved
  * seat position back. So when a profile is about to manage the driver's seat position, the owner is advised to turn it off, and offered a way to.
- * {@link #advise} says whether to ask, {@link #turnOff} does it. The screens only carry the question. Pure Java, tested with the fake car.
+ * {@link #advise} says whether to ask, {@link #turnOff} does it on the car and {@link #keepOff} in the Profile. The screens only carry the question. Pure Java, tested with the fake car.
  */
 public final class AutoSeatAdvice {
     private AutoSeatAdvice() {}
 
-    /** True when this car has Automatic Driver Seat, it is on right now, and the car can move its seat to a saved position. A car that cannot be read is not nagged. */
-    public static boolean advise(CarBackend car) {
+    /**
+     * True when this car has Automatic Driver Seat, the car can move its seat to a saved position, and it is on right now or {@code p} would switch it on at its next
+     * Load. A car that cannot be read is not nagged.
+     */
+    public static boolean advise(CarBackend car, Profile p) {
         try {
             if (!car.capability(Setting.SEAT_POSITION).isSupported()) return false;
             CarBackend.Capability easy = car.capability(Setting.EASY_ENTRY);
             if (!easy.isSupported()) return false;
+            if (wantsOn(p)) return true;
             return Boolean.TRUE.equals(easy.read().get("on"));
         } catch (CarBackend.CarException e) {
             return false;
         }
+    }
+
+    private static boolean wantsOn(Profile p) {
+        Profile.Entry e = p == null ? null : p.settings.get(Setting.EASY_ENTRY.key);
+        return e != null && e.ticked && Boolean.TRUE.equals(e.config.get("on"));
+    }
+
+    /** The other half of {@link #turnOff}: a Profile that has it ticked on now holds off, so its next Load does not switch it on again. One that leaves it alone is not touched. */
+    public static void keepOff(Profile p) {
+        if (wantsOn(p)) p.entry(Setting.EASY_ENTRY.key).config.put("on", Boolean.FALSE);
     }
 
     /** Turn Automatic Driver Seat off, leaving its distances as they are. True when the car took it. */

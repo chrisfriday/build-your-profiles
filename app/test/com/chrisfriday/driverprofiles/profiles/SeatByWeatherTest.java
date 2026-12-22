@@ -105,6 +105,11 @@ public class SeatByWeatherTest {
         FakeCarBackend blind = new FakeCarBackend();
         load(blind, q);
         check(blind.writeLog().isEmpty(), "seat by weather: no outside reading writes nothing");
+        // what is not read is left out, never called off
+        check(SeatFans.reading(-1, -1, -1, -1).isEmpty(), "seat reading: nothing read yet is nothing, not four times off");
+        Map<String, Object> part = SeatFans.reading(SeatFans.OFF, -1, -1, SeatFans.HIGH);
+        check(part.size() == 2 && "off".equals(part.get("driverHeat")) && "high".equals(part.get("passengerVent")), "seat reading: what was read is there: " + part);
+
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         if (fails > 0) System.exit(1);
     }

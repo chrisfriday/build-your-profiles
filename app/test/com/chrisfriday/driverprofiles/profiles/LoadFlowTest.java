@@ -130,6 +130,85 @@ public class LoadFlowTest {
         check("off".equals(heat(camping)) && held.skippedForMode.contains(Setting.SEAT_CLIMATE), "weather: a special mode that has the seat is left to it");
     }
 
+    /** A car whose Climate can be told to give only some of its parts, or to keep a write waiting. */
+    static CarBackend wrapped(final FakeCarBackend inner, final java.util.Set<String> missing, final java.util.concurrent.CountDownLatch[] gate) {
+        return new CarBackend() {
+            public String name() { return "wrapped"; }
+            public Capability capability(final Setting s) {
+                final Capability c = inner.capability(s);
+                return new Capability() {
+                    public Setting setting() { return s; }
+                    public boolean isSupported() { return c.isSupported(); }
+                    public Map<String, Object> read() throws CarException {
+                        Map<String, Object> m = new HashMap<>(c.read());
+                        if (s == Setting.CLIMATE) m.keySet().removeAll(missing);
+                        return m;
+                    }
+                    public void write(Map<String, Object> v) throws CarException {
+                        if (s == Setting.DRIVE_MODE && gate[0] != null) {
+                            gate[0].countDown();
+                            try { gate[1].await(10, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { throw new CarException("interrupted"); }
+                        }
+                        c.write(v);
+                    }
+                    public void addListener(SettingListener l) { c.addListener(l); }
+                    public void removeListener(SettingListener l) { c.removeListener(l); }
+                };
+            }
+            public CarState state() { return inner.state(); }
+            public void addCarListener(CarListener l) { inner.addCarListener(l); }
+            public void removeCarListener(CarListener l) { inner.removeCarListener(l); }
+        };
+    }
+
+    /** The screens ask while a Load is held up in the car: every answer comes at once, and is the one from before it. */
+    static void slowCar() throws Exception {
+        final Fixture f = new Fixture();
+        final java.util.concurrent.CountDownLatch[] gate = new java.util.concurrent.CountDownLatch[2];
+        final ProfileLoader loader = new ProfileLoader(wrapped(f.car, new java.util.HashSet<>(), gate));
+        final LoadFlow flow = new LoadFlow(loader, f.car, f.history, new DriveStart(), f.store::get, f.sched, f.fx);
+        final ProfileLoader.Result first = flow.load(f.sam.id, true);
+        f.car.setPower(CarState.Power.ON);
+        f.car.setGear(CarState.Gear.D, 0);   // Alex's seat has to wait for Park
+        gate[0] = new java.util.concurrent.CountDownLatch(1);
+        gate[1] = new java.util.concurrent.CountDownLatch(1);
+        Thread slow = new Thread(() -> { try { flow.load(f.alex.id, true); } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+        slow.start();
+        check(gate[0].await(10, java.util.concurrent.TimeUnit.SECONDS), "slow car: the load is waiting for the car");
+        final List<Object> got = java.util.Collections.synchronizedList(new ArrayList<>());
+        Thread screen = new Thread(() -> {
+            got.add(loader.current()); got.add(loader.queued()); got.add(String.valueOf(loader.notAppliedNotice(f.sam.id))); got.add(flow.latest()); got.add(flow.busy());
+            loader.tick(5); loader.onPowerOff();   // the car's events come on the same thread as the screens
+        });
+        screen.start();
+        screen.join(3_000);
+        boolean waited = screen.isAlive();
+        gate[1].countDown();
+        slow.join(10_000);
+        screen.join(10_000);
+        check(!waited, "slow car: a screen that asks does not wait for the load");
+        check(got.size() == 5 && got.get(0) == first && got.get(3) == first && Boolean.TRUE.equals(got.get(4)), "slow car: it is told of the last finished load, and that one is running: " + got);
+        check(!flow.busy() && loader.current() != first && flow.latest() == loader.current(), "slow car: and of the new one when it is done");
+        check(loader.queued().isEmpty() && loader.notAppliedNotice(f.alex.id) != null, "slow car: switched off during the load: the seat no longer waits for Park, and the page says so");
+    }
+
+    /** The car gives a part of a Setting only at the second try: Undo takes that part from there, and the rest from the first. */
+    static void undoByPart() throws Exception {
+        Fixture f = new Fixture();
+        java.util.Set<String> missing = new java.util.HashSet<>(Arrays.asList("fan"));
+        ProfileLoader loader = new ProfileLoader(wrapped(f.car, missing, new java.util.concurrent.CountDownLatch[2]));
+        Map<String, Object> was = f.car.capability(Setting.CLIMATE).read();
+        tick(f.alex, Setting.CLIMATE, m("driverTemp", 28));
+        ProfileLoader.Result one = loader.load(f.alex, 0);
+        missing.clear();
+        tick(f.alex, Setting.CLIMATE, m("driverTemp", 28, "fan", 7));
+        ProfileLoader.Result two = loader.load(f.alex, 1);
+        check(!was.equals(f.car.capability(Setting.CLIMATE).read()), "undo by part: the loads changed the climate");
+        loader.undo(two, Arrays.asList(one, two), 2);
+        Map<String, Object> now = f.car.capability(Setting.CLIMATE).read();
+        check(was.get("driverTemp").equals(now.get("driverTemp")) && was.get("fan").equals(now.get("fan")), "undo by part: the temperature goes back by the first try, the fan by the second: " + now);
+    }
+
     static void tick(Profile p, Setting s, Map<String, Object> cfg) {
         Profile.Entry e = p.entry(s.key);
         e.ticked = true;
@@ -139,6 +218,8 @@ public class LoadFlowTest {
     public static void main(String[] args) throws Exception {
         com.chrisfriday.driverprofiles.profiles.TestLang.en();
         seatByWeather();
+        slowCar();
+        undoByPart();
 
         // a load with the car ready: one attempt, records and effects in order, nothing scheduled
         Fixture f = new Fixture();

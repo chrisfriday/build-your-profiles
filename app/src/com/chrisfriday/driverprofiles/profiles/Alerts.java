@@ -5,7 +5,7 @@ package com.chrisfriday.driverprofiles.profiles;
  * it is called, in what order the app deals with them, where the old single-driver app kept its "off" choice, and what the car's raw answers mean.
  * No Android in it, so it is tested on the Mac.
  *
- * THE INTERFACE: {@link #ALL}, {@link #is}, {@link #label}, {@link #prefKey}, {@link #isOff} and {@link #config} (a Profile's config for an Alert, both ways), and {@link #state} over a {@link Readings} that holds only the raw numbers
+ * THE INTERFACE: {@link #ALL}, {@link #is}, {@link #label}, {@link #prefKey}, {@link #isOff}, {@link #modeOn} and {@link #config} (a Profile's config for an Alert, both ways), and {@link #state} over a {@link Readings} that holds only the raw numbers
  * the service read from the car. A Setting that is not an Alert is refused (IllegalArgumentException) rather than treated as one of them.
  *
  * Not in here: the calls that switch an Alert off or back on (they need the car's binder, in ProfileService), and the speed limit warning
@@ -15,6 +15,9 @@ public final class Alerts {
     private Alerts() {}
 
     public static final int ON = 1, OFF = 0, UNKNOWN = -1;
+
+    /** Lane assist's modes as the Setting names them: Warning only, or the car steering as well (Prevent and Both). */
+    public static final String LANE_ALERT = "alert", LANE_ASSIST = "assist";
 
     /** The car's read numbers for child detection: 1 Standard and 3 Delay are both on, 2 is off. */
     public static final int CPD_ON = 1, CPD_OFF = 2, CPD_DELAY = 3;
@@ -117,7 +120,7 @@ public final class Alerts {
 
     /** The Lane assist mode as the Setting names it ("off", "alert", "assist"), or null when it has not been read. */
     public static String laneMode(Readings r) {
-        return r.lane == Readings.NONE ? null : r.lane == 0 ? "off" : r.lane == 1 ? "alert" : "assist";
+        return r.lane == Readings.NONE ? null : r.lane == 0 ? "off" : r.lane == 1 ? LANE_ALERT : LANE_ASSIST;
     }
 
     /**
@@ -127,6 +130,13 @@ public final class Alerts {
     public static boolean isOff(Setting s, java.util.Map<String, Object> config) {
         need(s);
         return s == Setting.ADAS_LANE ? "off".equals(config.get("mode")) : Boolean.FALSE.equals(config.get("on"));
+    }
+
+    /** The mode this Setting's config puts the Alert on in: {@link #LANE_ALERT} or {@link #LANE_ASSIST} for lane assist, null for "as it was" (every other Alert, and a config that names no mode). */
+    public static String modeOn(Setting s, java.util.Map<String, Object> config) {
+        need(s);
+        Object m = s == Setting.ADAS_LANE ? config.get("mode") : null;
+        return LANE_ALERT.equals(m) || LANE_ASSIST.equals(m) ? (String) m : null;
     }
 
     /** The config that reads back from the car: {@link #isOff}'s inverse. {@code state} is {@link #state}'s answer, {@code laneMode} {@link #laneMode}'s (used by lane assist only). */
