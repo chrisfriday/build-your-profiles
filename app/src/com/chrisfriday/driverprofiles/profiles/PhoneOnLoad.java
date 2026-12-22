@@ -28,8 +28,6 @@ public final class PhoneOnLoad {
         String whyNot();
         void closeCarPlay();
         void log(String line);
-        /** The car is not parked: CarPlay is not moved to another phone while it is. */
-        boolean moving();
         /** CarPlay was asked to follow and is not on the phone: tell the people in the car why. */
         void stayed(CarPlayFollow.Why why);
     }
@@ -59,7 +57,7 @@ public final class PhoneOnLoad {
             try {
                 car.log("load: following the profile's phone");
                 CarPlayFollow.Result r = CarPlayFollow.run(whileWanted(env, car, stillWanted), mac);
-                car.log("load: CarPlay " + r.outcome + ", " + (r.outcome == CarPlayFollow.Outcome.STOPPED && car.moving() ? "the car is moving, CarPlay left where it is" : r.text));
+                car.log("load: CarPlay " + r.outcome + ", " + (r.outcome == CarPlayFollow.Outcome.STOPPED ? "a newer load or Guest took over" : r.text));
                 if (r.why != CarPlayFollow.Why.NONE && stillWanted.getAsBoolean()) car.stayed(r.why);
             } finally { car.closeCarPlay(); }
         } catch (RuntimeException e) {
@@ -67,14 +65,14 @@ public final class PhoneOnLoad {
         }
     }
 
-    /** The car as it is while this load is the latest and the car is parked; after that no more requests go out and the follow stops at its next wait. */
+    /** The car as it is while this load is the latest; once a newer load, Guest or an Undo has taken over, no more requests go out and the follow stops at its next wait. The car moving does not stop it. */
     private static CarPlayFollow.Env whileWanted(final CarPlayFollow.Env env, final Car car, final BooleanSupplier stillWanted) {
         return new CarPlayFollow.Env() {
             @Override public List<CarPlaySwitch.Phone> phones() { return env.phones(); }
             @Override public boolean activeKnown() { return env.activeKnown(); }
             @Override public String activeMac() { return env.activeMac(); }
-            @Override public boolean send(CarPlaySwitch.Phone phone) { return stillWanted.getAsBoolean() && !car.moving() && env.send(phone); }
-            @Override public boolean sleep(long ms) { return env.sleep(ms) && stillWanted.getAsBoolean() && !car.moving(); }
+            @Override public boolean send(CarPlaySwitch.Phone phone) { return stillWanted.getAsBoolean() && env.send(phone); }
+            @Override public boolean sleep(long ms) { return env.sleep(ms) && stillWanted.getAsBoolean(); }
         };
     }
 }

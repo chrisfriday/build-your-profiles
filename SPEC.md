@@ -87,7 +87,7 @@ The car has no camera an app can use. The app starts a small temporary web serve
 - The car's current values are saved first, so **Undo** (10 seconds, on the "Loaded" bubble) can put them back.
 - The "Loaded [name]" bubble lists anything the load did not do as asked.
 - Automatic HUD brightness is one choice for the whole app: Guest, or a profile without it, switches it off.
-- A profile with a phone then asks the car to prefer and connect it. If "Move CarPlay to this phone" is on, the app waits up to 4 minutes for that phone to join and moves CarPlay to it, only while parked. If CarPlay does not end up there, a message says why.
+- A profile with a phone then asks the car to prefer and connect it. If "Move CarPlay to this phone" is on, the app waits up to 4 minutes for that phone to join and moves CarPlay to it, even if the car has set off by then. If CarPlay does not end up there, a message says why.
 
 ### 7.2 Offering to save changes
 

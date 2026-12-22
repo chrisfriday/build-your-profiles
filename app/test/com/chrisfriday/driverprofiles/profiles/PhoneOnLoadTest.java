@@ -34,8 +34,6 @@ public class PhoneOnLoadTest {
         @Override public void closeCarPlay() { closed = true; calls.add("close"); }
         @Override public void log(String line) { log.add(line); }
         CarPlayFollow.Why told;
-        boolean moving;
-        @Override public boolean moving() { return moving; }
         @Override public void stayed(CarPlayFollow.Why why) { told = why; }
         boolean logged(String part) { for (String l : log) if (l.contains(part)) return true; return false; }
     }
@@ -87,10 +85,9 @@ public class PhoneOnLoadTest {
         check("overtaken while looking: no move asked, link closed", c.sends == 0 && c.closed);
         check("overtaken: nothing said on screen", c.told == null);
 
-        c = new FakeCar(); c.there = false; c.moving = true;
+        c = new FakeCar(); c.there = false;
         PhoneOnLoad.run(c, "AA", false, false, true, () -> true);
-        check("the car is moving: no move asked", c.sends == 0);
-        check("the car is moving: logged, nothing said on screen", c.logged("the car is moving") && c.told == null);
+        check("the car moving does not stop the move: it is asked", c.sends == 1);
 
         if (fails > 0) { System.out.println(fails + " FAILED"); System.exit(1); }
         System.out.println("All PhoneOnLoad tests passed");

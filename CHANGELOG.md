@@ -2,6 +2,11 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.2
+
+- **New app icon.** Three driver cards behind a car, on a deep blue.
+- **CarPlay follows a phone after you set off.** Moving CarPlay to a profile's phone no longer stops when the car starts moving. A request already sent finishes, and the wait for the phone to join carries on. It still stops if a newer load, Guest or an Undo takes over. Before, about a quarter of the loads in one car's log ended with CarPlay left where it was because the car had set off within seconds.
+
 ## 1.0.1
 
 - **Seat by weather.** A driver can have their seat heated or ventilated from the outside temperature when their profile loads. Set it under Seat heating / ventilation by choosing Automatic by weather, then picking the temperature to heat below and the temperature to ventilate above, each with a Low or High level. It only acts on the driver's seat, and only if that seat is off. The temperature is the car's outside reading, because the head unit has no cabin reading to use. Checked on a Sealion 7 Premium.

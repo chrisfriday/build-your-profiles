@@ -250,9 +250,6 @@ final class Cars {
             @Override public String whyNot() { return link.why; }
             @Override public void closeCarPlay() { link.close(); }
             @Override public void log(String line) { Log.w(TAG, line); CarPlayLog.write(app, line); }
-            @Override public boolean moving() {
-                try { return !car(app).state().isParked(); } catch (RuntimeException e) { return false; }
-            }
             @Override public void stayed(com.chrisfriday.driverprofiles.profiles.CarPlayFollow.Why why) {
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(app,
                         Lang.t("phone.stayed", name) + " " + Lang.t("phone.stayed." + why.name()), android.widget.Toast.LENGTH_LONG).show());
