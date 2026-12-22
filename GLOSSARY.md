@@ -32,6 +32,10 @@ _Avoid_: Enforced, kept, locked
 The short time after a setting is applied during which the car may switch it back by itself, and the setting is applied again. After it, whatever the driver does sticks.
 _Avoid_: Keep-off, enforcement
 
+**Seat by weather**:
+A Profile's rule for the driver's seat, from the temperature outside: its heating on below one limit, its ventilation on above another. It is part of the Load, so Undo takes it back. It only ever turns a seat on, and leaves one that is already heated or ventilated as it is. The level is not held afterwards.
+_Avoid_: Auto seat, weather mode
+
 **Language file**:
 A text file in `app/lang/` with one `key=Text` line per piece of text. English has every key and fills any gap in another language.
 _Avoid_: Translation table, strings.xml

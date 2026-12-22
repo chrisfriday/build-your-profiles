@@ -668,12 +668,10 @@ final class CheckPanel implements CheckRun.Owner {
 
     private static String where(CheckList.Item i) { return i.page.isEmpty() ? Lang.t("check.nopage") : i.page; }
 
+    /** A value as the check asks about it: the car screen's own word where it has one, else as the rest of the app says it. */
     private static String word(CheckList.Item i, Object value) {
-        Setting.Field f = i.setting.field(i.field);
-        if (value instanceof Boolean) return Lang.t((Boolean) value ? "check.on" : "check.off");
-        if (f.kind == Setting.Field.Kind.RANGE && value instanceof Number) return f.show(((Number) value).intValue());
-        String car = CheckList.carWord(i.setting, value);
-        return car != null ? car : Lang.t("value." + value);
+        String car = value instanceof String ? CheckList.carWord(i.setting, value) : null;
+        return car != null ? car : com.chrisfriday.driverprofiles.profiles.SettingRow.words(i.setting, i.field, value);
     }
 
     // ---- the window -------------------------------------------------------------------------------------

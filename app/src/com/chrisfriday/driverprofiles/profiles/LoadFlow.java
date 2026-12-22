@@ -29,8 +29,8 @@ public final class LoadFlow {
          * leaves off once {@code stillWanted} is false: a newer load, Guest or an Undo has taken over.
          */
         void preferPhone(Profile p, BooleanSupplier stillWanted);
-        /** Turn the driver's seat heating or ventilation on from the outside temperature, if this profile has a rule for it (SeatByWeather). Runs off the calling thread. */
-        default void seatByWeather(Profile p) {}
+        /** A line for startup-log.txt about what a try of a Load did. */
+        default void startupLog(String line) {}
         /** Switch automatic HUD brightness, the app's own choice, off. @return true when it was on */
         boolean stopHudAuto();
         /** Switch it on again, for an Undo. */
@@ -88,7 +88,7 @@ public final class LoadFlow {
         latest = first = r;   // before anything is told: a screen drawn again reads this load
         effects.loadedChanged();
         effects.closePickers();
-        effects.seatByWeather(p);
+        for (String line : r.notes) effects.startupLog(line);
         if (p.phoneMac != null && (p.phoneConnect || p.phoneCarPlay)) {
             final int gen = generation;
             effects.preferPhone(p, () -> gen == generation);
@@ -175,6 +175,7 @@ public final class LoadFlow {
                         hudAutoStopped |= leaveHudAuto(p);
                         ProfileLoader.Result r = loader.load(p, scheduler.now(), allowMovement);
                         latest = r;
+                        for (String line : r.notes) effects.startupLog(line);
                         effects.log("load: car connected, applied again: " + r.applied + " mismatches " + r.mismatches + " failures " + r.failures);
                     } catch (IOException e) {
                         effects.log("load again: " + e);

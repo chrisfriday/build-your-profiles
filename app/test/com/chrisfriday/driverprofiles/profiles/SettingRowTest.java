@@ -20,6 +20,7 @@ public class SettingRowTest {
     }
 
     public static void main(String[] args) {
+        TestLang.en();
         // the whole list, once: every Setting's answers agree with its schema
         int inline = 0;
         for (Setting s : Setting.values()) {
@@ -124,7 +125,13 @@ public class SettingRowTest {
         check(!SettingRow.switchesOff(sc, seats, "driverVent", "low"), "seat: nothing to switch off when the other is already off");
         check(!SettingRow.switchesOff(sc, Setting.CLIMATE.key, "driverHeat", "low"), "seat: another setting is never touched");
 
-System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
+// a stored value in words: every switch reads the way the driver sees it
+        for (Setting s : Setting.values()) for (Setting.Field f : s.fields) if (f.kind == Setting.Field.Kind.SWITCH) {
+            boolean inv = SettingRow.inverted(s, f.key);
+            check(SettingRow.words(s, f.key, Boolean.TRUE).equals(inv ? "Off" : "On") && SettingRow.words(s, f.key, Boolean.FALSE).equals(inv ? "On" : "Off"), "words: " + s.key + "." + f.key);
+        }
+        check("Off".equals(SettingRow.words(Setting.CLIMATE, "sync", Boolean.TRUE)), "words: synced climate is Dual off");
+        System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         if (fails > 0) System.exit(1);
     }
 }

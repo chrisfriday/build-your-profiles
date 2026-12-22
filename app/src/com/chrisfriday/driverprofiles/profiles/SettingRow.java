@@ -71,6 +71,17 @@ public final class SettingRow {
     /** The switch whose stored value is the opposite of what the driver reads. */
     public static boolean inverted(Setting s, String field) { return s == Setting.CLIMATE && field.equals("sync"); }
 
+    /**
+     * One stored value of a field as the driver reads it: a switch as On or Off (the right way round, see {@link #inverted}), a number as the editor
+     * words it, a choice in the language in use. Everywhere that says a value uses this.
+     */
+    public static String words(Setting s, String field, Object v) {
+        if (v instanceof Boolean) return Lang.t((Boolean) v != inverted(s, field) ? "word.on" : "word.off");
+        Setting.Field f = s.field(field);
+        if (v instanceof Number && f != null && f.kind == Setting.Field.Kind.RANGE) return f.show(((Number) v).intValue());
+        return Lang.value(String.valueOf(v));
+    }
+
     /** A field that folds in and out under the one above it: the HUD's limits, and the passenger's temperature under Dual. */
     public static boolean folds(Setting s, String field) { return indented(s, field) || (s == Setting.CLIMATE && field.equals("passengerTemp")); }
 

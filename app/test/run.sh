@@ -54,6 +54,7 @@ rm -rf build/test && mkdir -p build/test
 "$JAVA_HOME/bin/java" -cp build/test com.chrisfriday.driverprofiles.profiles.CropMathTest
 python3 tools/gen-upload-page.py --check
 [ -f ../tools/validation/test-validation-tools.py ] && python3 -B ../tools/validation/test-validation-tools.py   # the maintainer's car tooling; a checkout without it skips this
+[ -f ../tools/public-tree-test.py ] && python3 -I -B ../tools/public-tree-test.py   # the maintainer's export rules, skipped the same way
 "$JAVA_HOME/bin/java" -cp build/test com.chrisfriday.driverprofiles.profiles.AlertsTest
 "$JAVA_HOME/bin/java" -cp build/test com.chrisfriday.driverprofiles.profiles.GatesTest
 TS_IMAGE_JAR=${TS_IMAGE_JAR-}

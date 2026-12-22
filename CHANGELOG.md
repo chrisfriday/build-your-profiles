@@ -2,6 +2,12 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.3
+
+- **Seat by weather is part of the load.** Undo now turns the seat off again. A car that connects a few seconds late still gets the seat. A refused seat is named in the Loaded bubble, and a special mode that has the seat is left to it. A car with only seat heating or only ventilation can use the rule.
+- **Check settings asks about Dual the right way round.** It used to ask whether the car showed Off when Dual was on.
+- **The Last driver label on the floating picker** has room around its text.
+
 ## 1.0.2
 
 - **New app icon.** Three driver cards behind a car, on a deep blue.

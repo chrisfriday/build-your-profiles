@@ -208,16 +208,12 @@ final class Cars {
                             com.chrisfriday.driverprofiles.profiles.AppSettings s = settings(app);
                             s.setHudAuto(true, s.hudAutoMinimum(), s.hudAutoMaximum());
                         }
+                        @Override public void startupLog(String line) { StartupLog.write(app, line); }
                         /**
                          * "Your phone" (spec 9.12): when this profile loads, ask the car to prefer and connect its phone, and, once Check settings
                          * has moved CarPlay between two phones on this car, move CarPlay to it too. The favourite and connect calls do not move
                          * CarPlay. Off the caller's thread: the car's answer can take seconds. A failure only goes to the log; the load is not affected.
                          */
-                        @Override public void seatByWeather(final Profile p) {
-                            if (p.seatHeatBelow == 0 && p.seatVentAbove == 0) return;
-                            final CarBackend car = car(app);
-                            new Thread(() -> com.chrisfriday.driverprofiles.profiles.SeatByWeather.apply(car, p, line -> StartupLog.write(app, line)), "driverprofiles-seat-weather").start();
-                        }
                         @Override public void preferPhone(final Profile p, final java.util.function.BooleanSupplier stillWanted) {
                             final String mac = p.phoneMac;
                             final boolean drop = p.phoneDropOthers, connect = p.phoneConnect, carPlay = p.phoneCarPlay && CheckPanel.carPlayProven(app);

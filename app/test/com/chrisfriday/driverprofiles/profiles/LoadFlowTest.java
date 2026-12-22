@@ -40,6 +40,8 @@ public class LoadFlowTest {
         public boolean stopHudAuto() { boolean was = hudAuto; hudAuto = false; return was; }
         public void resumeHudAuto() { hudAuto = true; resumed++; }
         public void log(String line) { logs.add(line); }
+        final List<String> startup = new ArrayList<>();
+        @Override public void startupLog(String line) { startup.add(line); }
     }
 
     static final class Fixture {
@@ -77,6 +79,57 @@ public class LoadFlowTest {
 
     static Map<String, Object> m(Object... kv) { return FakeCarBackend.m(kv); }
 
+    /** A cold morning, and Alex's seat heating set to come on by the weather. */
+    static Fixture cold() throws Exception {
+        Fixture f = new Fixture();
+        f.alex.seatHeatBelow = 16; f.alex.seatHeatLevel = "high";
+        Profile.Entry e = f.alex.entry(Setting.SEAT_CLIMATE.key);
+        e.ticked = true; e.weather = true;
+        f.car.command("outside", new HashMap<>(java.util.Collections.singletonMap("value", "5")));
+        return f;
+    }
+
+    static Object heat(Fixture f) throws Exception { return f.car.capability(Setting.SEAT_CLIMATE).read().get("driverHeat"); }
+
+    static void seatByWeather() throws Exception {
+        Fixture f = cold();
+        ProfileLoader.Result r = f.load(f.alex, true);
+        check("high".equals(heat(f)) && r.applied.contains(Setting.SEAT_CLIMATE), "weather: the load turns the seat heating on: " + heat(f));
+        check(f.fx.startup.toString().contains("seat by weather: outside 5"), "weather: what it did goes to the start-up log: " + f.fx.startup);
+        f.flow.undo(r);
+        check("off".equals(heat(f)), "weather: Undo turns the seat off again: " + heat(f));
+
+        Fixture late = cold();
+        late.car.setReady(false);
+        late.car.support(Setting.SEAT_CLIMATE, false);
+        ProfileLoader.Result first = late.load(late.alex, true);
+        check("off".equals(late.car.dump().get("settings") instanceof Map ? ((Map<?, ?>) ((Map<?, ?>) late.car.dump().get("settings")).get(Setting.SEAT_CLIMATE.key)).get("driverHeat") : null),
+                "weather, late car: nothing is written before the car is there");
+        late.car.support(Setting.SEAT_CLIMATE, true);
+        late.car.setReady(true);
+        late.sched.advance(LoadFlow.RETRY_EVERY_MS);
+        check("high".equals(heat(late)), "weather, late car: the second try turns the seat on: " + heat(late));
+        late.flow.undo(first);
+        check("off".equals(heat(late)), "weather, late car: Undo takes back the second try too: " + heat(late));
+
+        Fixture refused = cold();
+        refused.car.fault(FakeCarBackend.FAULT_SETTER_THROWS, true);
+        ProfileLoader.Result no = refused.load(refused.alex, true);
+        check(no.failures.containsKey(Setting.SEAT_CLIMATE), "weather: a refused write is a failure of the load, so the bubble says it: " + no.failures);
+        check(refused.fx.startup.toString().contains("the car refused"), "weather: ...and the start-up log has it: " + refused.fx.startup);
+
+        Fixture blind = cold();
+        blind.car.command("outside", new HashMap<>(java.util.Collections.singletonMap("value", "none")));
+        ProfileLoader.Result none = blind.load(blind.alex, true);
+        check(!none.failures.containsKey(Setting.SEAT_CLIMATE) && !none.applied.contains(Setting.SEAT_CLIMATE), "weather: no outside reading is not a failure");
+        check(blind.fx.startup.toString().contains("no usable outside temperature"), "weather: ...it goes to the start-up log: " + blind.fx.startup);
+
+        Fixture camping = cold();
+        camping.car.setMode(SpecialMode.CAMPING, true);
+        ProfileLoader.Result held = camping.load(camping.alex, true);
+        check("off".equals(heat(camping)) && held.skippedForMode.contains(Setting.SEAT_CLIMATE), "weather: a special mode that has the seat is left to it");
+    }
+
     static void tick(Profile p, Setting s, Map<String, Object> cfg) {
         Profile.Entry e = p.entry(s.key);
         e.ticked = true;
@@ -85,6 +138,7 @@ public class LoadFlowTest {
 
     public static void main(String[] args) throws Exception {
         com.chrisfriday.driverprofiles.profiles.TestLang.en();
+        seatByWeather();
 
         // a load with the car ready: one attempt, records and effects in order, nothing scheduled
         Fixture f = new Fixture();

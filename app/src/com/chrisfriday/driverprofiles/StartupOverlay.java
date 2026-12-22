@@ -250,7 +250,8 @@ final class StartupOverlay {
         t.addView(n, new LinearLayout.LayoutParams(dp(104), -2));
         TextView tag = Kit.text(c, sel ? tagText : " ", 15, Colors.ACCENT_TEXT, true);
         tag.setGravity(Gravity.CENTER);
-        if (sel) tag.setBackground(Ui.round(Colors.ACCENT_DEEP, dp(14)));
+        if (sel) tag.setBackground(Ui.round(Colors.ACCENT_DEEP, dp(16)));   // the same pill as the full-screen picker's
+        tag.setPadding(dp(14), dp(3), dp(14), dp(3));   // on every tile, so the tiles keep one height
         t.addView(tag, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginEnd(dp(14));

@@ -56,6 +56,8 @@ public final class ProfileLoader implements LateReport {
         public final java.util.Set<Setting> late = java.util.EnumSet.noneOf(Setting.class);
         /** Safety systems this load turned off, by name, e.g. "AEB off". */
         public final List<String> safetyOff = new ArrayList<>();
+        /** Lines for startup-log.txt about this try: what Seat by weather did and why. Nothing about the driver. */
+        public final List<String> notes = new ArrayList<>();
         public SpecialMode mode;
         public boolean undone;
         /** Nobody has been loaded since (Guest): problems that come in late are still recorded, and no longer announced. */
@@ -123,11 +125,28 @@ public final class ProfileLoader implements LateReport {
 
         // plan: which settings are ticked, supported, and not owned by a special mode
         List<Setting> plan = new ArrayList<>();
+        Map<String, Object> byWeather = null;
         for (Setting s : LOAD_ORDER) {
             Profile.Entry e = p.settings.get(s.key);
-            if (e == null || !e.ticked || e.weather) continue;   // a seat set by the weather is not written here: SeatByWeather does it after the load
-            if (!car.capability(s).isSupported()) { r.unsupported.add(s); continue; }
-            if (st.mode != null && st.mode.controls(s)) { r.skippedForMode.add(s); continue; }
+            if (e == null || !e.ticked) continue;
+            boolean weather = e.weather;   // set from the outside temperature instead of fixed values (Seat climate only)
+            if (weather && !(s == Setting.SEAT_CLIMATE && SeatByWeather.hasRule(p))) continue;
+            if (!car.capability(s).isSupported()) {
+                r.unsupported.add(s);
+                if (weather) r.notes.add("seat by weather: left alone, this car has no seat climate");
+                continue;
+            }
+            if (st.mode != null && st.mode.controls(s)) {
+                r.skippedForMode.add(s);
+                if (weather) r.notes.add("seat by weather: left alone, " + st.mode.key + " mode has the seat");
+                continue;
+            }
+            if (weather) {
+                SeatByWeather.Decision d = SeatByWeather.resolve(car, p);
+                r.notes.add("seat by weather: " + d.why);
+                if (d.field == null) continue;
+                byWeather = java.util.Collections.<String, Object>singletonMap(d.field, d.level);
+            }
             plan.add(s);
         }
 
@@ -145,7 +164,9 @@ public final class ProfileLoader implements LateReport {
                 if (allowMovement) movement.add(s); else r.movementSkipped.add(s);
                 continue;
             }
-            writeOne(p, s, r);
+            boolean weather = s == Setting.SEAT_CLIMATE && byWeather != null;
+            writeOne(s, weather ? byWeather : p.settings.get(s.key).config, r);
+            if (weather && r.failures.containsKey(s)) r.notes.add("seat by weather: the car refused, " + r.failures.get(s));
         }
         if (!movement.isEmpty()) {
             queue.addAll(movement);
@@ -187,7 +208,7 @@ public final class ProfileLoader implements LateReport {
             }
             queue.remove(0);
             current.queued.remove(s);
-            writeOne(currentProfile, s, current);
+            writeOne(s, currentProfile.settings.get(s.key).config, current);
         }
     }
 
@@ -237,24 +258,23 @@ public final class ProfileLoader implements LateReport {
         return s;
     }
 
-    private void writeOne(Profile p, Setting s, Result r) {
-        Profile.Entry e = p.settings.get(s.key);
+    private void writeOne(Setting s, Map<String, Object> config, Result r) {
         CarBackend.Capability cap = car.capability(s);
         try {
-            cap.write(new LinkedHashMap<>(e.config));
+            cap.write(new LinkedHashMap<>(config));
         } catch (CarBackend.CarException ex) {
             r.failures.put(s, ex.getMessage());
             return;
         }
         r.applied.add(s);
         if (cap.asyncWrite()) {   // applied by the service a moment later: nothing to read back yet
-            if (s.switchesSafetyOff(e.config)) r.safetyOff.add(Lang.t("loader.safetyoff", shortName(s)));
+            if (s.switchesSafetyOff(config)) r.safetyOff.add(Lang.t("loader.safetyoff", shortName(s)));
             return;
         }
         try {
             Map<String, Object> back = cap.read();
-            Map<String, Object> wanted = new LinkedHashMap<>(e.config);
-            wanted.keySet().removeAll(cap.notCompared(e.config));
+            Map<String, Object> wanted = new LinkedHashMap<>(config);
+            wanted.keySet().removeAll(cap.notCompared(config));
             String diff = diff(wanted, back, s.tolerance());
             // a real Sealion 7 reports some changes a moment late (the HUD's switch, 2026-12-07): look again before saying it was not kept
             for (int i = 0; diff != null && i < LATE_LOOKS; i++) {
@@ -265,7 +285,7 @@ public final class ProfileLoader implements LateReport {
         } catch (CarBackend.CarException ex) {
             r.mismatches.put(s, "couldn't read back: " + ex.getMessage());
         }
-        if (s.switchesSafetyOff(e.config)) {
+        if (s.switchesSafetyOff(config)) {
             r.safetyOff.add(Lang.t("loader.safetyoff", shortName(s)));
         }
     }

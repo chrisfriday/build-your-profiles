@@ -87,15 +87,15 @@ The car has no camera an app can use. The app starts a small temporary web serve
 - The car's current values are saved first, so **Undo** (10 seconds, on the "Loaded" bubble) can put them back.
 - The "Loaded [name]" bubble lists anything the load did not do as asked.
 - Automatic HUD brightness is one choice for the whole app: Guest, or a profile without it, switches it off.
-- A profile with a phone then asks the car to prefer and connect it. If "Move CarPlay to this phone" is on, the app waits up to 4 minutes for that phone to join and moves CarPlay to it, even if the car has set off by then. If CarPlay does not end up there, a message says why.
+- A profile with a phone then asks the car to prefer and connect it. If "Move CarPlay to this phone" is on, the app waits up to 4 minutes for that phone to join and moves CarPlay to it, even if the car has set off by then. Moving does not stop it. Only a newer load, Guest or Undo does. If CarPlay does not end up there, a message says why.
 
 ### 7.2 Offering to save changes
 
-A profile is applied once, at the start of a drive. After that the driver is in charge: the app never forces a setting back. When the car is next in Park and a setting the profile manages differs, a prompt lists each change with a tick box: **Save N changes**, **Not now** or **Don't ask again**. Safety systems start unticked. A question waits until it is answered.
+A profile is applied once, at the start of a drive. After that the driver is in charge: the app never forces a setting back. When the car is next in Park and a setting the profile manages differs, a prompt lists each change with a tick box: **Save N changes**, **Not now** or **Don't ask again**. Safety systems start unticked. A question waits until it is answered. When the car turns recirculation on by itself as it is parked (its Auto Internal Circulation upon Parking is on), that is not offered as a change. Ticking the driver seat position, or saving seat and mirror positions, offers to turn off the car's Automatic Driver Seat, because it can interfere when a saved position is restored. The driver may leave it on.
 
-### 7.3 "Last used" values
+### 7.3 Seat by weather
 
-Climate and seat heating or ventilation can follow the driver's last settings instead of fixed ones. They are recorded a few seconds after each change and belong to the driver loaded at the time. Nothing is recorded while a special mode is active.
+Seat heating / ventilation can be applied as **Fixed settings** or **Automatic by weather**. Automatic by weather heats the driver's seat when the outside temperature is below a limit the driver sets and ventilates it when the temperature is above another limit, each at Low or High. It acts only on the driver's seat and only if that seat is off. It is part of the load: Undo takes it back, a late connection tries it again, a special mode that controls the seats keeps it away, and a seat the car refuses is reported like any other setting. The temperature is the car's outside reading, because the head unit has no cabin reading. Nothing else is recorded or remembered between drives: every setting applies the values saved in the profile.
 
 ### 7.4 Special modes
 

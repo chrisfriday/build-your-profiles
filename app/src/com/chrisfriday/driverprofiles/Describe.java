@@ -20,14 +20,6 @@ final class Describe {
         return Lang.field(car.fieldWord(s, camel));
     }
 
-    /** One value as the driver reads it: a number is worded as the editor words it (seconds, minutes, Off, degrees), through the Setting's own field. */
-    private static String value(Setting s, String key, Object v) {
-        if (v instanceof Boolean) return Lang.t((Boolean) v != SettingRow.inverted(s, key) ? "word.on" : "word.off");
-        Setting.Field f = s.field(key);
-        if (v instanceof Number && f != null && f.kind == Setting.Field.Kind.RANGE) return f.show(((Number) v).intValue());
-        return Lang.value(String.valueOf(v));
-    }
-
     /** What a setting will do when its profile loads, in one line under its name. {@code s} is null for the app's own settings. */
     static String summary(CarBackend car, Setting s, Profile.Entry e) {
         if (!e.ticked) return Lang.t("describe.left_alone");
@@ -90,8 +82,8 @@ final class Describe {
             if (same(kv.getValue(), now)) continue;
             if (parts.size() == 3) { more++; continue; }
             boolean bare = k.equals("on") || k.equals("mode");   // the name adds nothing: "Was: Off, Now: On"
-            parts.add(bare ? Lang.t("describe.was_now", value(s, k, kv.getValue()), value(s, k, now))
-                    : Lang.t("describe.field_was_now", words(car, s, k), value(s, k, kv.getValue()), value(s, k, now)));
+            parts.add(bare ? Lang.t("describe.was_now", SettingRow.words(s, k, kv.getValue()), SettingRow.words(s, k, now))
+                    : Lang.t("describe.field_was_now", words(car, s, k), SettingRow.words(s, k, kv.getValue()), SettingRow.words(s, k, now)));
         }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < parts.size(); i++) sb.append(i > 0 ? "  ·  " : "").append(parts.get(i));
