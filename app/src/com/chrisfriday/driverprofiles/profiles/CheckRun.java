@@ -144,6 +144,8 @@ public final class CheckRun {
         List<Object> points;
         ValidationWrite write;
         ProfileLoader.Result load;
+        /** {@code was} came from the owner, because the car gives no reading. {@code lost}: it could not be put back. */
+        boolean told, lost;
         /** The mark it had before it was let through to be written; {@code let} says whether it was. */
         ValidationStore.Entry before;
         boolean let, sent, passed;
@@ -179,6 +181,7 @@ public final class CheckRun {
                 if (!reading.containsKey(t.f.key)) {   // not proof that the car lacks it: it may answer a number the app does not understand yet
                     Map<String, String> now = numbers.apply(t.s.setting);
                     found(t, "no reading", "numbers", now);
+                    if (ownerTells(t.s.setting)) { unread(t); continue; }
                     t.result = new Result(Outcome.HELD, "the app can't read this one yet. Its numbers are saved: " + now);
                     continue;
                 }
@@ -300,6 +303,44 @@ public final class CheckRun {
         for (Track t : live) t.passed = true;
     }
 
+    /** A Setting the car takes but does not always report: the owner says what it shows, and is the only judge of what the app sends. */
+    private static boolean ownerTells(Setting s) { return s == Setting.DRIVE_MODE; }
+
+    /** Check a field the car gives no reading for: the owner says how it is, each other choice is sent and asked about, and {@link #putBack} sends the first one back. */
+    private void unread(Track t) throws CarBackend.CarException {
+        List<Object> all = options(t.f);
+        t.was = owner.shows(t.row(null), all);
+        if (t.was == null) { t.result = new Result(Outcome.HELD, "the car gives no reading, and what it shows was not told"); return; }
+        t.told = true;
+        t.write = ValidationWrite.begin(loader, t.s.car, store, t.s.setting, t.f.key, t.was);
+        t.before = store.get(t.s.setting, t.f.key);
+        t.let = true;
+        mark(t, ValidationStore.State.READ_OK, null, "the car gives no reading, the owner says " + t.was);
+        for (Object p : all) {
+            if (same(p, t.was)) continue;
+            if (owner.skipped()) return;
+            List<Row> row = java.util.Collections.singletonList(t.row(p));
+            owner.waiting(Wait.CAR, row);
+            ValidationWrite.Sent out = t.write.send(p, clock.now());
+            if (out.held != null) { t.result = new Result(Outcome.HELD, out.held); return; }
+            t.sent = true;
+            t.load = out.load;
+            clock.sleep(SETTLE_MS);   // nothing to watch for: the car gets a moment to show it
+            Map<String, String> now = numbers.apply(t.s.setting);
+            String said = t.load.failures.get(t.s.setting);
+            Answer a = said != null ? Answer.NO : owner.review(Ask.WROTE, row).get(0);
+            if (a == Answer.SKIP) { t.result = new Result(Outcome.SKIPPED, ""); return; }
+            if (a != Answer.YES) {
+                Object shows = owner.shows(t.row(p), all);
+                found(t, "write not shown", "wrote", p, "carShows", shows, "numbers", now);
+                t.problem = "wrote " + p + ", the car shows " + said(shows) + (said == null ? "" : " (" + said + ")") + "; numbers " + now;
+                return;
+            }
+            found(t, "write shown", "wrote", p, "numbers", now);
+        }
+        t.passed = true;
+    }
+
     /** Send the originals back, see that the car has them, ask about the ones that went well, and note siblings the car changed by itself. */
     private void putBack(List<Track> all) {
         List<Track> sent = new ArrayList<>();
@@ -311,9 +352,13 @@ public final class CheckRun {
             owner.waiting(Wait.CAR, rows);
             for (Track t : sent) t.write.restore(clock.now());
             // a skip must not cut the wait short here: the originals have to be seen back
-            for (Track t : waitAll(sent, x -> x.was, true, carWait(sent), false)) lose(t, "restore: the app could not put it back");
+            List<Track> read = new ArrayList<>();
+            for (Track t : sent) if (!t.told) read.add(t);
+            if (read.size() < sent.size()) clock.sleep(SETTLE_MS);
+            for (Track t : read.isEmpty() ? read : waitAll(read, x -> x.was, true, carWait(read), false)) lose(t, "restore: the app could not put it back");
             List<Track> clean = new ArrayList<>();
-            for (Track t : sent) if (t.passed && t.problem == null) clean.add(t);
+            for (Track t : sent) if ((t.passed || t.told) && !t.lost) clean.add(t);   // one the car does not report is asked about after a failure too: nothing else can tell
+            if (owner.skipped()) for (Track t : clean) if (t.told) owner.putRight(t.s.setting, t.f.key, t.was);   // sent back, but only the owner can see whether it is
             if (!clean.isEmpty() && !owner.skipped()) {
                 rows = new ArrayList<>();
                 for (Track t : clean) rows.add(t.row(t.was));
@@ -335,6 +380,7 @@ public final class CheckRun {
     }
 
     private void lose(Track t, String why) {
+        t.lost = true;
         owner.putRight(t.s.setting, t.f.key, t.was);
         t.problem = t.problem == null ? why : t.problem + "; " + why;
     }

@@ -21,8 +21,8 @@ public final class PhoneOnLoad {
 
     /** The car, as far as this needs it. */
     public interface Car {
-        /** Prefer and connect the phone, and drop the others when asked. Connects and disconnects its own service link. */
-        Answer preferPhone(String mac, boolean dropOthers);
+        /** Prefer and connect the phone. Connects and disconnects its own service link. */
+        Answer preferPhone(String mac);
         /** The car's CarPlay side, opened; null when it cannot be (then {@link #whyNot} says why). Every non-null answer is closed with {@link #closeCarPlay}. */
         CarPlayFollow.Env openCarPlay();
         String whyNot();
@@ -35,18 +35,14 @@ public final class PhoneOnLoad {
     private PhoneOnLoad() {}
 
     /**
-     * @param connect  the profile's "connect this phone" choice
-     * @param dropOthers whether the other phones are dropped with it
      * @param carPlay  whether CarPlay should follow: the profile asks for it and the check at the car has shown it works
      * @param stillWanted false once a newer load, Guest or an Undo has taken over
      */
-    public static synchronized void run(Car car, String mac, boolean connect, boolean dropOthers, boolean carPlay, BooleanSupplier stillWanted) {
+    public static synchronized void run(Car car, String mac, boolean carPlay, BooleanSupplier stillWanted) {
         try {
             if (!stillWanted.getAsBoolean()) return;
-            if (connect) {
-                Answer a = car.preferPhone(mac, dropOthers);
-                car.log("load: your phone (" + (a.ok ? "ok" : "FAILED") + "): " + a.text);
-            }
+            Answer a = car.preferPhone(mac);
+            car.log("load: your phone (" + (a.ok ? "ok" : "FAILED") + "): " + a.text);
             if (!carPlay || !stillWanted.getAsBoolean()) return;
             CarPlayFollow.Env env = car.openCarPlay();
             if (env == null) {
@@ -56,7 +52,7 @@ public final class PhoneOnLoad {
             }
             try {
                 car.log("load: following the profile's phone");
-                CarPlayFollow.Result r = CarPlayFollow.run(whileWanted(env, car, stillWanted), mac);
+                CarPlayFollow.Result r = CarPlayFollow.run(whileWanted(env, stillWanted), mac);
                 car.log("load: CarPlay " + r.outcome + ", " + (r.outcome == CarPlayFollow.Outcome.STOPPED ? "a newer load or Guest took over" : r.text));
                 if (r.why != CarPlayFollow.Why.NONE && stillWanted.getAsBoolean()) car.stayed(r.why);
             } finally { car.closeCarPlay(); }
@@ -66,13 +62,14 @@ public final class PhoneOnLoad {
     }
 
     /** The car as it is while this load is the latest; once a newer load, Guest or an Undo has taken over, no more requests go out and the follow stops at its next wait. The car moving does not stop it. */
-    private static CarPlayFollow.Env whileWanted(final CarPlayFollow.Env env, final Car car, final BooleanSupplier stillWanted) {
+    private static CarPlayFollow.Env whileWanted(final CarPlayFollow.Env env, final BooleanSupplier stillWanted) {
         return new CarPlayFollow.Env() {
             @Override public List<CarPlaySwitch.Phone> phones() { return env.phones(); }
             @Override public boolean activeKnown() { return env.activeKnown(); }
             @Override public String activeMac() { return env.activeMac(); }
             @Override public boolean send(CarPlaySwitch.Phone phone) { return stillWanted.getAsBoolean() && env.send(phone); }
             @Override public boolean sleep(long ms) { return env.sleep(ms) && stillWanted.getAsBoolean(); }
+            @Override public void log(String line) { env.log(line); }
         };
     }
 }

@@ -67,7 +67,7 @@ The rules live in plain Java modules under `app/src/com/chrisfriday/driverprofil
 
 - **Drivers.** A card for each profile (photo, name, an Edit button), a Guest card that loads nothing, and Add driver. The loaded driver is highlighted.
 - **Edit, Car settings tab.** Every setting the car supports, grouped. Each has a tick box in the driver's accent colour. Unticked means the profile leaves that setting alone. Ticked expands the controls for it.
-- **Edit, Phone tab.** The driver's phone, from the car's own list. When the profile loads the car is asked to prefer and connect it. "Move CarPlay to this phone" is offered only once Check settings has passed it on this car.
+- **Edit, Phone tab.** The driver's phone, from the car's own list. A chosen phone is always connected when the profile loads, so there is no switch for it. "Move CarPlay to this phone" is offered only once Check settings has passed it on this car.
 - **Edit, Profile preferences tab.** Name, photo (including moving and zooming it on the car's screen), accent colour, whether to offer to save changes after parking, delete.
 - **Settings.** The app's own switches, **Check settings**, **Car report** and the read-only **Car probe**.
 
@@ -91,7 +91,7 @@ The car has no camera an app can use. The app starts a small temporary web serve
 
 ### 7.2 Offering to save changes
 
-A profile is applied once, at the start of a drive. After that the driver is in charge: the app never forces a setting back. When the car is next in Park and a setting the profile manages differs, a prompt lists each change with a tick box: **Save N changes**, **Not now** or **Don't ask again**. Safety systems start unticked. A question waits until it is answered. When the car turns recirculation on by itself as it is parked (its Auto Internal Circulation upon Parking is on), that is not offered as a change. Turning it off is. A value the car could not give when a change is saved stays as it was in the profile. Ticking the driver seat position, or saving seat and mirror positions, offers to turn off the car's Automatic Driver Seat, because it can interfere when a saved position is restored. Turning it off also turns it off in the profile, so the next load does not switch it on again. The driver may leave it on.
+A profile is applied once, at the start of a drive. After that the driver is in charge: the app never forces a setting back. When the car is next in Park and a setting the profile manages differs, a prompt lists each change with a tick box: **Save N changes**, **Not now** or **Don't ask again**. Safety systems start unticked. A question waits until it is answered. When the car turns recirculation on by itself as it is parked (its Auto Internal Circulation upon Parking is on), that is not offered as a change. Turning it off is. A seat, mirror or sunshade that the load left short, because the car was put into Drive before it arrived or because the move never began, is not a change either. Each part that is still where it was left reads as saved, and a part the driver has moved since is offered as usual. While such a move is still running, the prompt waits for it. A value the car could not give when a change is saved stays as it was in the profile. Ticking the driver seat position, or saving seat and mirror positions, offers to turn off the car's Automatic Driver Seat, because it can interfere when a saved position is restored. Turning it off also turns it off in the profile, so the next load does not switch it on again. The driver may leave it on.
 
 ### 7.3 Seat by weather
 
@@ -164,7 +164,7 @@ Every setting is a tick box per profile. The table lists the settings the Sealio
 | Adaptive front light | Not checked on a car |
 | Blind spot detection | Not checked on a car |
 | Door open warning | Not checked on a car |
-| Driving mode | Not checked on a car |
+| Driving mode | Passed Check settings on a car (2026-12-26), which does not report its mode |
 | Front cross traffic alert | Not checked on a car |
 | Media volume | Not checked on a car |
 | Rear collision warning | Not checked on a car |
@@ -177,7 +177,7 @@ Notes on the ones with more to them:
 - **Ambient lighting.** The car's own colour palette, by index (7, 31, 64 or 127 colours by the fitment tier), a brightness of 0 to 5 (the car has no on/off), area (whole, front, rear), and Dynamic Colors and Rhythm Ambient with a style each.
 - **Sunshade.** A percent from 0 (closed) to 100, written through `body.setWindowOpenPercentPanel`, then 255 as BYD's own screen does. 254 is stop.
 - **HUD.** Switch, brightness (1 to 11), height (1 to 21), angle (1 to 11), mode, and the content switches. **Automatic brightness** is app-side: the app sets the HUD level from the sun's height and the car's light sensor, between a minimum and a maximum.
-- **9.12 Phone and CarPlay.** The car's connection manager (`ts-dcm-service`) takes `setFavoritePhone` and `connectBtDevice`, but those alone do not move CarPlay. `connectCarPlay` does, with a normal permission. Asking for a phone that is not there drops the one that is, so the app only asks for a phone the car lists as connected and wireless. Checked on a car in both directions between two phones. Only CarPlay has been tested. Android Auto has not.
+- **9.12 Phone and CarPlay.** The car's connection manager (`ts-dcm-service`) takes `setFavoritePhone` and `connectBtProfile`, but those alone do not move CarPlay. `connectCarPlay` does, with a normal permission. A connected phone is asked for at once. A phone that is not connected gets 10 seconds to come by itself, then is asked for anyway, once, as the car's own Connected Devices page does: while another phone has CarPlay it never connects by itself. Two of the car's calls are never used: `connectBtDevice` connects nothing, and `disconnectOtherBtDevices` disconnects the phone it should keep. Asking for a phone that is not there drops the one that is, so if CarPlay has not arrived after 60 seconds it is given back to the phone that had it. Checked on a car in both directions between two phones. Only CarPlay has been tested. Android Auto has not.
 - **9.13 Seat and mirrors.** Moved by holding the car's own jog while reading the position and releasing at the target, because the percent setters overshoot and cannot be stopped. Lumbar, headrest, leg support and sit point are not restored.
 - **Instrument page.** Mileage is written as ODO 1, Trip A 4, Trip B 5 but read back as 1, 2 and 3. The navigation display is the Android setting `moet_extension_navi_display_mode` (1 off, 2 simple, 3 small, 4 full).
 - **Spoken alerts.** BYD hides the other rows while the master switch is off, so Check settings tests the master alone and last.

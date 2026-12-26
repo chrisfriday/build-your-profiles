@@ -21,7 +21,6 @@ public class FakeReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         if (Cars.debug(c) && "phones".equals(i.getStringExtra("event"))) {   // debug: probe the car's phone connection service; --es mac X also prefers that phone
             final String mac = i.getStringExtra("mac");
-            final boolean drop = "drop".equals(i.getStringExtra("value"));
             final Context app = c.getApplicationContext();
             new Thread(() -> {
                 DcmClient dcm = new DcmClient(app);
@@ -30,7 +29,7 @@ public class FakeReceiver extends BroadcastReceiver {
                     java.util.List<DcmClient.Phone> ph = dcm.phones();
                     if (ph != null) for (DcmClient.Phone x : ph)
                         Log.w(Cars.TAG, "phones: " + x.devId + " " + x.name + " " + x.mac + " online=" + x.online + " fav=" + x.favorite + " paired=" + x.paired + " cap=" + x.capability);
-                    if (mac != null) Log.w(Cars.TAG, "phones prefer: " + dcm.preferPhone(mac, true, drop).text);
+                    if (mac != null) Log.w(Cars.TAG, "phones prefer: " + dcm.preferPhone(mac).text);
                 } finally { dcm.disconnect(); }
             }, "driverprofiles-phones-debug").start();
             setResultData("phones: see logcat");

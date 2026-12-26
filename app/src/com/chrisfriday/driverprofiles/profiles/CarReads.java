@@ -146,7 +146,8 @@ public final class CarReads {
             "setting:getCampingBlanceState", "setting:getCampingBlanceAction", "setting:getCampingBlanceSupported",
             "setting:getWashElectricPedal", "setting:getLiftModeState",
             // twenty-first pass (issues 11 and 12): the gates and states of settings the car mostly has no control for
-            "body:getRoadSurfaceMode", "selfstudy:getCreepConfig",
+            "body:getRoadSurfaceMode", "body:getOperationModeNormal", "body:getRoadSurfaceModeNormal", "body:getMemorySportState",
+            "body:getMemoryElectricState", "assist:getMemoryDrivingMode", "selfstudy:getCreepConfig",
             "selfstudy:getIntelligentLockSupport", "selfstudy:getLockCarRiseWindowSupport",
             "selfstudy:getUsherLightSupport",
             "setting:getWelcomeState", "selfstudy:getRemindSpeedSupport", "assist:getOverspeedAlarm",
@@ -196,8 +197,13 @@ public final class CarReads {
     public static Map<String, String> numbers(Car car, Setting s) {
         Map<String, String> out = new LinkedHashMap<>();
         for (Value v : values()) if (v.owner.equals(s.key) || Alerts.is(s) && v.owner.equals(ALERTS)) out.put(v.read.name(), ask(car, v.read).text());
+        if (s == Setting.DRIVE_MODE) for (String id : MODE_READS) { Read r = Read.of(id); out.put(r.name(), ask(car, r).text()); }
         return out;
     }
+
+    /** The car's other answers about how it drives. getOperationMode reads 0 on the owner's car, so one of these may be where the mode really shows. */
+    private static final String[] MODE_READS = {"body:getOperationModeNormal", "body:getRoadSurfaceMode", "body:getRoadSurfaceModeNormal",
+            "body:getMemorySportState", "body:getMemoryElectricState", "cabin:getSportModeState", "assist:getMemoryDrivingMode"};
 
     private static Value plain(String owner, String field, Read r) { return new Value(owner, field, r, n -> "", NOT_UNDERSTOOD); }
 

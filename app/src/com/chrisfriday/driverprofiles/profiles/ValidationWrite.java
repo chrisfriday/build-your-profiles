@@ -64,6 +64,14 @@ public final class ValidationWrite {
         return new ValidationWrite(loader, car, store, s, field, car.read());
     }
 
+    /** The same for a field the car does not report at the moment: {@code told} is what the owner says it is, and what {@link #restore} sends. */
+    public static ValidationWrite begin(ProfileLoader loader, CarBackend.Capability car, ValidationStore store, Setting s, String field, Object told) throws CarBackend.CarException {
+        if (s.field(field) == null) throw new IllegalArgumentException(s.key + " has no field '" + field + "'");
+        Map<String, Object> before = new LinkedHashMap<>(car.read());
+        before.put(field, told);
+        return new ValidationWrite(loader, car, store, s, field, before);
+    }
+
     /** Why the car decides the tested field itself at the moment, with what to change on the car, or null when it can be tested. */
     public String carDecides() throws CarBackend.CarException {
         return writeOnly(setting, field) ? null : decides(car.read());

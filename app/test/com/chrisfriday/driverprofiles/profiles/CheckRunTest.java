@@ -100,7 +100,71 @@ public class CheckRunTest {
                 .move(new CheckRun.Subject(Setting.SEAT_POSITION, "backrest", seat, false), () -> seat.halted++);
     }
 
+    /** The driving mode of a car that takes a mode and answers 0 when asked for it, behind the app's own table of calls. */
+    static final class Mute implements PartsCapability.Port {
+        final List<Integer> sent = new ArrayList<>();
+        boolean refuses;
+        public boolean connected() { return true; }
+        public boolean settingFitted() { return Gates.gate(BydParts.settingGate(Setting.DRIVE_MODE)).passes(0); }
+        public boolean fitted(PartsCapability.Part p) { return true; }
+        public int read(PartsCapability.Part p) { return 0; }
+        public void write(PartsCapability.Part p, int raw) throws CarBackend.CarException {
+            if (refuses) throw new CarBackend.CarException("refused");
+            sent.add(raw);
+        }
+        public void listening(boolean any) {}
+        final PartsCapability cap = new PartsCapability(Setting.DRIVE_MODE, BydParts.parts(Setting.DRIVE_MODE), this, PartsCapability.Policy.STRICT, x -> { });
+    }
+
+    static CheckRun.Result mode(ValidationWriteTest.Bench b, Mute car, Owner o, List<String> marks) {
+        b.raw.put(Setting.DRIVE_MODE, car.cap);
+        return check(b, o, marks).run(Collections.singletonList(new CheckRun.Subject(Setting.DRIVE_MODE, "mode", car.cap, false))).get(0);
+    }
+
+    /** A driving mode the car gives no reading for (0 on the owner's car): the owner says what it shows, and judges each write. */
+    static void unreadMode() throws Exception {
+        Mute car = new Mute();
+        check(car.cap.isSupported() && car.cap.fields().contains("mode") && car.cap.read().isEmpty(), "driving mode: answered 0, it is offered and read as nothing");
+        ValidationWriteTest.Bench b = new ValidationWriteTest.Bench();
+        Owner o = new Owner(car.cap, "mode");
+        o.carShows = "normal";
+        CheckRun.Result r = mode(b, car, o, new ArrayList<>());
+        check(r.outcome == CheckRun.Outcome.PASSED && car.sent.equals(Arrays.asList(2, 3, 4, 1)), "driving mode: every other mode is sent, then the first one back: " + car.sent + " " + r.note);
+        check(b.store.get(Setting.DRIVE_MODE, "mode").state == ValidationStore.State.VALIDATED && o.log.contains("BACK normal"), "driving mode: passed, and the owner is asked whether it is back");
+
+        // once let through, a load sends it, and what cannot be read back is not called a fault
+        Profile p = new Profile();
+        p.id = "a"; p.name = "A";
+        p.settings.put(Setting.DRIVE_MODE.key, new Profile.Entry(true, m("mode", "eco")));
+        car.sent.clear();
+        ProfileLoader.Result l = b.loader.load(p, 1000L, true);
+        check(car.sent.equals(Arrays.asList(2)) && l.applied.contains(Setting.DRIVE_MODE) && l.failures.isEmpty() && l.mismatches.isEmpty(), "driving mode: a load sends it without a complaint: " + car.sent + l.failures + l.mismatches);
+
+        car = new Mute(); b = new ValidationWriteTest.Bench(); o = new Owner(car.cap, "mode");
+        o.carShows = "sport"; o.wrote = CheckRun.Answer.NO;
+        r = mode(b, car, o, new ArrayList<>());
+        check(r.outcome == CheckRun.Outcome.FAILED && car.sent.equals(Arrays.asList(2, 3)) && o.log.contains("BACK sport"), "driving mode: the car does not follow: stops at the first, puts it back and asks: " + car.sent + " " + r.note);
+        o.log.clear(); o.back = CheckRun.Answer.NO;
+        mode(new ValidationWriteTest.Bench(), car, o, new ArrayList<>());
+        check(o.log.contains("putRight mode sport"), "driving mode: not back: the owner is asked to set it on the car");
+
+        car = new Mute(); b = new ValidationWriteTest.Bench(); o = new Owner(car.cap, "mode");
+        r = mode(b, car, o, new ArrayList<>());
+        check(r.outcome == CheckRun.Outcome.HELD && car.sent.isEmpty() && b.store.get(Setting.DRIVE_MODE, "mode") == null, "driving mode: the owner cannot say what it shows: nothing is sent");
+
+        car = new Mute(); b = new ValidationWriteTest.Bench(); o = new Owner(car.cap, "mode");
+        o.carShows = "normal"; car.refuses = true;
+        r = mode(b, car, o, new ArrayList<>());
+        check(r.outcome == CheckRun.Outcome.FAILED && !o.log.contains("WROTE eco"), "driving mode: a refused write is a failure without asking: " + r.note);
+
+        car = new Mute(); b = new ValidationWriteTest.Bench(); o = new Owner(car.cap, "mode");
+        o.carShows = "normal"; o.wrote = CheckRun.Answer.SKIP;
+        r = mode(b, car, o, new ArrayList<>());
+        check(r.outcome == CheckRun.Outcome.SKIPPED && car.sent.equals(Arrays.asList(2, 1)) && b.store.get(Setting.DRIVE_MODE, "mode") == null, "driving mode: skipped half way: put back, and not let through: " + car.sent);
+    }
+
     public static void main(String[] args) throws Exception {
+        unreadMode();
         {
             ValidationWriteTest.Bench b = new ValidationWriteTest.Bench();
             CarBackend.Capability car = b.raw.get(Setting.CLIMATE);

@@ -36,7 +36,7 @@ public class GatesTest {
             {"selfstudy:getHeadlampSupport", 1, true}, {"selfstudy:getHeadlampSupport", 0, false},
             {"body:hasMessage(156)", 1, true}, {"body:hasMessage(156)", 0, false},
             {"setting:getHudModeParams", 1, true}, {"setting:getHudModeParams", 2, false},
-            {"body:getOperationMode", 1, true}, {"body:getOperationMode", 6, true}, {"body:getOperationMode", 0, false}, {"body:getOperationMode", N, false},
+            {"body:getOperationMode", 1, true}, {"body:getOperationMode", 6, true}, {"body:getOperationMode", 0, true}, {"body:getOperationMode", -1, false}, {"body:getOperationMode", N, false},
             {"selfstudy:getCreepConfig", 1, true}, {"selfstudy:getCreepConfig", 0, false},
             {"selfstudy:getIntelligentLockSupport", 2, true}, {"selfstudy:getIntelligentLockSupport", 0, false},
             {"selfstudy:getLockCarRiseWindowSupport", 1, true}, {"selfstudy:getLockCarRiseWindowSupport", N, false},

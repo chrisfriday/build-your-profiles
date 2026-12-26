@@ -45,6 +45,38 @@ public class ChangePromptTest {
         return s.toString().trim();
     }
 
+    /** A seat the Load left short is not the driver's doing. */
+    static void unfinishedMoves(CarState parked) {
+        Profile p = driver("alex");
+        p.entry(Setting.SEAT_POSITION.key).ticked = true;
+        p.entry(Setting.SEAT_POSITION.key).config = m("horizontal", 80, "height", 60, "backrest", 40);
+        Map<Setting, Map<String, Object>> left = new EnumMap<>(Setting.class);
+        left.put(Setting.SEAT_POSITION, m("horizontal", 80, "height", 45, "backrest", 20));
+
+        Map<Setting, Map<String, Object>> now = car("eco", "off", true);
+        now.put(Setting.SEAT_POSITION, m("horizontal", 80, "height", 46, "backrest", 20));
+        check(new ChangeDetector().check(p, parked, false, new EnumMap<>(now)) != null, "without knowing better, a seat that stopped half way looks like a change");
+        ChangeDetector.leaveUnfinished(p, now, left);
+        check(new ChangeDetector().check(p, parked, false, now) == null, "a seat move cut short by Drive is not offered for saving");
+
+        now = car("sport", "off", true);
+        now.put(Setting.SEAT_POSITION, m("horizontal", 80, "height", 46, "backrest", 20));
+        ChangeDetector.leaveUnfinished(p, now, left);
+        check(listed(new ChangeDetector().check(p, parked, false, now)).equals("DRIVE_MODE=[sport]+"), "what the driver did change is still offered");
+
+        now = car("eco", "off", true);
+        now.put(Setting.SEAT_POSITION, m("horizontal", 80, "height", 45, "backrest", 33));
+        ChangeDetector.leaveUnfinished(p, now, left);
+        ChangeDetector.Prompt pr = new ChangeDetector().check(p, parked, false, now);
+        check(pr != null && pr.changes.get(0).current.equals(m("horizontal", 80, "height", 60, "backrest", 33)),
+                "the driver moved the backrest since: offered, with the unfinished height as saved");
+
+        now = car("eco", "off", true);
+        now.put(Setting.SEAT_POSITION, m("horizontal", 70, "height", 60, "backrest", 40));
+        ChangeDetector.leaveUnfinished(p, now, left);
+        check(new ChangeDetector().check(p, parked, false, now) != null, "a part that had arrived and was moved by the driver is offered");
+    }
+
     public static void main(String[] args) {
         TestLang.en();
         CarState parked = new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, null);
@@ -102,6 +134,8 @@ public class ChangePromptTest {
                 && tilted.containsKey(Setting.DRIVE_MODE), "reversed into the space: the tilted mirrors are left out, the rest are compared");
         tilted.put(Setting.MIRROR_POSITION, m("yLeft", 50));
         check(r.holdTiltedMirrors(tilted, 5000 + ChangeDetector.MIRROR_SETTLE_MS) == 0 && tilted.containsKey(Setting.MIRROR_POSITION), "once they are back they are compared again");
+
+        unfinishedMoves(parked);
 
         if (fails > 0) { System.out.println(fails + " FAILED"); System.exit(1); }
         System.out.println("all passed");

@@ -57,15 +57,12 @@ public final class Profile {
     /** After parking, offer to save any settings the driver changed during the drive (spec 7.2). */
     public boolean offerSaveChanges = true;
     /**
-     * "Your phone" (spec 9.12): the Bluetooth address of the phone the car is asked to prefer and connect when this profile
-     * loads. It does not move CarPlay, which goes back to the phone it used last. Null = not set. Not copied.
+     * "Your phone" (spec 9.12): the Bluetooth address of the phone the car is asked to prefer and connect whenever this
+     * profile loads. That alone does not move CarPlay ({@link #phoneCarPlay}). Null = not set. Not copied. Files from 1.0.4 and earlier hold
+     * phoneConnect and phoneDropOthers, two switches that are gone: they are not read.
      */
     public String phoneMac;
     public String phoneName = "";
-    /** Ask the car to connect {@link #phoneMac} when the profile loads. */
-    public boolean phoneConnect = true;
-    /** Also ask the car to drop any other phone that's connected. Off by default: it ends that phone's calls/audio too. */
-    public boolean phoneDropOthers = false;
     /** Move CarPlay to {@link #phoneMac} when the profile loads. Only has an effect once Check settings has shown that works on this car. */
     public boolean phoneCarPlay = true;
     /** Seat by weather (SeatByWeather): the driver's seat heating when it is colder than this outside, 0 = never. */
@@ -100,8 +97,6 @@ public final class Profile {
         offerSaveChanges = fresh.offerSaveChanges;
         phoneMac = fresh.phoneMac;
         phoneName = fresh.phoneName;
-        phoneConnect = fresh.phoneConnect;
-        phoneDropOthers = fresh.phoneDropOthers;
         phoneCarPlay = fresh.phoneCarPlay;
         seatHeatBelow = fresh.seatHeatBelow;
         seatHeatLevel = fresh.seatHeatLevel;
@@ -166,8 +161,6 @@ public final class Profile {
         m.put("offerSaveChanges", offerSaveChanges);
         m.put("phoneMac", phoneMac);
         m.put("phoneName", phoneName);
-        m.put("phoneConnect", phoneConnect);
-        m.put("phoneDropOthers", phoneDropOthers);
         m.put("phoneCarPlay", phoneCarPlay);
         if (seatHeatBelow != 0 || seatVentAbove != 0) {   // written only once the driver has set a rule, so an untouched profile reads the same as before
             m.put("seatHeatBelow", seatHeatBelow);
@@ -204,8 +197,6 @@ public final class Profile {
         p.offerSaveChanges = bool(m.get("offerSaveChanges"), bool(m.get("seatChangeDetection"), true));   // older files used the seat-only name
         p.phoneMac = (String) m.get("phoneMac");
         p.phoneName = str(m.get("phoneName"), "");
-        p.phoneConnect = bool(m.get("phoneConnect"), true);
-        p.phoneDropOthers = bool(m.get("phoneDropOthers"), false);
         p.phoneCarPlay = bool(m.get("phoneCarPlay"), true);
         p.seatHeatBelow = num(m.get("seatHeatBelow"), 0);
         p.seatHeatLevel = SeatByWeather.HIGH.equals(str(m.get("seatHeatLevel"), "")) ? SeatByWeather.HIGH : SeatByWeather.LOW;

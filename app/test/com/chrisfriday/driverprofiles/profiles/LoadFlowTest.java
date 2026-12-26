@@ -223,7 +223,7 @@ public class LoadFlowTest {
 
         // a load with the car ready: one attempt, records and effects in order, nothing scheduled
         Fixture f = new Fixture();
-        f.alex.phoneMac = "AA:BB"; f.alex.phoneConnect = true;
+        f.alex.phoneMac = "AA:BB";
         ProfileLoader.Result r = f.load(f.alex, true);
         check(r.applied.contains(Setting.DRIVE_MODE), "ready car: the settings are applied");
         check(f.alex.id.equals(f.history.activeId()), "ready car: Alex is the loaded profile");
@@ -236,13 +236,9 @@ public class LoadFlowTest {
         np.load(np.sam, true);
         check(np.fx.order.equals(Arrays.asList("changed", "pickers")), "no phone on the profile: no phone effect: " + np.fx.order);
         Fixture off = new Fixture();
-        off.alex.phoneMac = "AA:BB"; off.alex.phoneConnect = false; off.alex.phoneCarPlay = false;
+        off.alex.phoneMac = "AA:BB"; off.alex.phoneCarPlay = false;
         off.load(off.alex, true);
-        check(!off.fx.order.contains("phone:Alex"), "phone connect and CarPlay switched off: no phone effect");
-        Fixture cpOnly = new Fixture();
-        cpOnly.alex.phoneMac = "AA:BB"; cpOnly.alex.phoneConnect = false;
-        cpOnly.load(cpOnly.alex, true);
-        check(cpOnly.fx.order.contains("phone:Alex"), "only CarPlay switched on: the phone effect still runs");
+        check(off.fx.order.contains("phone:Alex"), "CarPlay switched off: a chosen phone is still connected");
 
         // a newer choice overtakes the phone step, so two loads do not pull CarPlay between two phones
         Fixture newer = new Fixture();

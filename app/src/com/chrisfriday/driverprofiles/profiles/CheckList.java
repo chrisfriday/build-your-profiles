@@ -29,7 +29,7 @@ public final class CheckList {
     /** Most that go through together: more rows would not fit beside the car's own page. */
     static final int GROUP_MAX = 4;
 
-    private static final String SEAT = "Driver's seat switches", MIRRORS = "Mirror switches on the driver's door", SHADE = "Sunshade button";
+    private static final String SEAT = "Driver's seat switches", MIRRORS = "Mirror switches on the driver's door", SHADE = "Sunshade button", CLUSTER = "Driver's display, behind the wheel";
     private static final Map<String, String> PAGES = new HashMap<>();
     private static final Map<String, String> NAMES = new HashMap<>();
     private static final Map<String, int[]> OPEN = new HashMap<>();
@@ -46,6 +46,7 @@ public final class CheckList {
         page(SEAT, "body.seat");
         page(MIRRORS, "body.mirrors");
         page(SHADE, "body.sunshade");
+        page(CLUSTER, "drive.mode");
         page("ADAS > Safety Assist", "adas.chime", "adas.speedwarn", "adas.aeb", "adas.fctb", "adas.elka", "adas.bsd", "adas.dow", "adas.rcw", "adas.fcw", "adas.fcta",
                 "adas.rcta", "adas.rctb", "adas.lane", "body.adaptivelight", "drive.signs", "drive.speedcontrol", "drive.lanealert");
         page("ADAS > Driving Assist", "drive.cruiseassist");
@@ -273,9 +274,9 @@ public final class CheckList {
         return n;
     }
 
-    /** Failed or unfinished at the car on or before 2026-12-07 and worth another try since: these go first, until tried again. */
+    /** Failed or unfinished at the car on or before 2026-12-07 and worth another try since (the driving mode was hidden until 2026-12-26): these go first, until tried again. */
     private static final Set<String> RETEST = new HashSet<>(Arrays.asList("adas.lane.mode", "adas.chime.on", "adas.speedwarn.on", "drive.speedcontrol.on",
-            "cabin.timeformat.format", "cabin.ambient.brightness", "cabin.instrument.mileage", "cabin.clusterbrightness.level"));
+            "cabin.timeformat.format", "cabin.ambient.brightness", "cabin.instrument.mileage", "cabin.clusterbrightness.level", "drive.mode.mode"));
     /** 2026-12-07, 8 pm: a mark made after this is a try of the fixed app. */
     static final long RETEST_BEFORE = 1796634000000L;
 

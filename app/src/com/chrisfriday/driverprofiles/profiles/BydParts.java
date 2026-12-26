@@ -130,7 +130,7 @@ public final class BydParts {
         part(Setting.HUD, "safeDriving", "setting", "getHudDisplayContentDriver", "setHudDisplayContentDriver");
         part(Setting.HUD, "navigation", "setting", "getHudDisplayContentNavigation", "setHudDisplayContentNavigation");
 
-        part(Setting.DRIVE_MODE, "mode", "body", "getOperationMode", "setOperationMode");
+        part(Setting.DRIVE_MODE, "mode", "body", "getOperationMode", "setOperationMode").lenient();   // 0 on a real car most of the time: written all the same, and not compared
         part(Setting.CREEP, "on", "setting", "getCreepModeState", "setCreepModeState");
         part(Setting.LOCK_BEHAVIOUR, "autoLock", "setting", "getIntelligentLockState", "setIntelligentLockState");
         part(Setting.LOCK_BEHAVIOUR, "closeWindows", "setting", "getLockCarRiseWindow", "setLockCarRiseWindow");

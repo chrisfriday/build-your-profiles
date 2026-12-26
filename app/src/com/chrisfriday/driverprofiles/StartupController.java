@@ -129,9 +129,14 @@ final class StartupController implements CarBackend.CarListener {
         if (Cars.loadFlow(app).busy()) { h.postDelayed(mirrorCheck, PARK_CHECK_DELAY_MS); return; }   // a Load is changing the settings right now: look when it is done
         Profile a = Cars.active(app);
         if (a == null || !a.offerSaveChanges) return;
+        if (Cars.loader(app).moving(a.id, Cars.now())) {   // a move that waited for Park has just begun: look when it is over
+            if (car.state().isParked()) h.postDelayed(mirrorCheck, PARK_CHECK_DELAY_MS);
+            return;
+        }
         boolean pendingMove = !Cars.loader(app).queued().isEmpty();
         boolean unanswered = Cars.changeDetector.waiting() != null;
         java.util.Map<com.chrisfriday.driverprofiles.profiles.Setting, java.util.Map<String, Object>> now = com.chrisfriday.driverprofiles.profiles.ChangeDetector.readings(a, car);
+        com.chrisfriday.driverprofiles.profiles.ChangeDetector.leaveUnfinished(a, now, Cars.loader(app).leftShort(a.id));
         long wait = Cars.changeDetector.holdTiltedMirrors(now, android.os.SystemClock.elapsedRealtime());
         if (wait > 0 && car.state().isParked()) h.postDelayed(mirrorCheck, wait);   // look again once the mirrors are back up
         com.chrisfriday.driverprofiles.profiles.ChangeDetector.Prompt pr = Cars.changeDetector.check(a, car.state(), pendingMove, now);

@@ -125,6 +125,35 @@ public final class ChangeDetector {
         return out;
     }
 
+    /** How far something may still coast after its move was stopped and its position noted, on top of the Setting's own tolerance. */
+    static final int COAST = 2;
+
+    /**
+     * A seat or mirror the Load left short (the car was put into Drive before it arrived, or its move never began) stands where the driver did not put
+     * it. Each part of it that is still there reads as saved in {@code now}: neither a change to ask about nor one to save. A part the driver has moved
+     * since is compared as usual.
+     * @param left {@link ProfileLoader#leftShort}
+     */
+    public static void leaveUnfinished(Profile p, Map<Setting, Map<String, Object>> now, Map<Setting, Map<String, Object>> left) {
+        for (Map.Entry<Setting, Map<String, Object>> l : left.entrySet()) {
+            Setting s = l.getKey();
+            Map<String, Object> seen = now.get(s);
+            Profile.Entry e = p.settings.get(s.key);
+            if (seen == null || e == null) continue;
+            Map<String, Object> out = new LinkedHashMap<>(seen);
+            for (Map.Entry<String, Object> f : l.getValue().entrySet()) {
+                Object saved = e.config.get(f.getKey());
+                if (apart(f.getValue(), saved) > s.tolerance() && apart(seen.get(f.getKey()), f.getValue()) <= s.tolerance() + COAST) out.put(f.getKey(), saved);
+            }
+            now.put(s, out);
+        }
+    }
+
+    /** How far apart two positions are; NaN, which compares false with everything, when either is not a number. */
+    private static double apart(Object a, Object b) {
+        return a instanceof Number && b instanceof Number ? Math.abs(((Number) a).doubleValue() - ((Number) b).doubleValue()) : Double.NaN;
+    }
+
     /** How long after Reverse the mirrors are given to come back from their automatic tilt. The owner says they move quickly; not timed (see the mirror log). */
     static final long MIRROR_SETTLE_MS = 5_000;
     private boolean reversing;

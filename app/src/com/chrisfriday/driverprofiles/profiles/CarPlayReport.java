@@ -10,8 +10,8 @@ import java.util.List;
 public final class CarPlayReport {
     /** What one profile asks for, in the order the app lists profiles. */
     public static final class Row {
-        final boolean phoneChosen, connect, carPlay;
-        public Row(boolean phoneChosen, boolean connect, boolean carPlay) { this.phoneChosen = phoneChosen; this.connect = connect; this.carPlay = carPlay; }
+        final boolean phoneChosen, carPlay;
+        public Row(boolean phoneChosen, boolean carPlay) { this.phoneChosen = phoneChosen; this.carPlay = carPlay; }
     }
 
     private CarPlayReport() {}
@@ -23,7 +23,7 @@ public final class CarPlayReport {
         for (int i = 0; i < profiles.size(); i++) {
             Row r = profiles.get(i);
             s.append("  profile ").append(i + 1).append("  phone ").append(r.phoneChosen ? "chosen" : "none")
-                    .append(", connect ").append(yes(r.connect)).append(", move CarPlay ").append(yes(r.carPlay)).append('\n');
+                    .append(", move CarPlay ").append(yes(r.carPlay)).append('\n');
         }
         if (logText == null || logText.trim().isEmpty()) return s.append("  log               nothing recorded yet\n").toString();
         String[] all = logText.trim().split("\n");

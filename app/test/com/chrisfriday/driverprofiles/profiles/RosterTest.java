@@ -107,16 +107,15 @@ public class RosterTest {
         ph.roster.assignPhone(y, null, null);
         check(ph.store.get(y.id).phoneMac == null && "".equals(ph.store.get(y.id).phoneName), "phone: cleared");
 
-        // adding a phone starts connect and CarPlay on again, and never touches Disconnect other phones
+        // adding a phone starts CarPlay following it on again
         Profile z2 = ph.roster.create("Z", null, 0xFF0A84FF);
-        ph.store.change(z2.id, q -> { q.phoneConnect = false; q.phoneCarPlay = false; q.phoneDropOthers = true; });
+        ph.store.change(z2.id, q -> { q.phoneCarPlay = false; });
         ph.roster.assignPhone(ph.store.get(z2.id), "11:22:33", "Zed");
         Profile zs = ph.store.get(z2.id);
-        check(zs.phoneConnect && zs.phoneCarPlay, "phone: adding one to a Profile with none switches connect and CarPlay on");
-        check(zs.phoneDropOthers, "phone: adding one leaves Disconnect other phones as it was");
-        ph.store.change(z2.id, q -> { q.phoneConnect = false; q.phoneCarPlay = false; });
+        check(zs.phoneCarPlay, "phone: adding one to a Profile with none switches CarPlay on");
+        ph.store.change(z2.id, q -> { q.phoneCarPlay = false; });
         ph.roster.assignPhone(ph.store.get(z2.id), "44:55:66", "Zed 2");
-        check(!ph.store.get(z2.id).phoneConnect && !ph.store.get(z2.id).phoneCarPlay, "phone: changing to another phone keeps the choices made");
+        check(!ph.store.get(z2.id).phoneCarPlay, "phone: changing to another phone keeps the choice made");
 
         // the phone screen holds the Profile it opened with
         Profile old = ph.store.get(x.id);

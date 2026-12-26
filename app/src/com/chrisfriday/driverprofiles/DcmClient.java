@@ -26,11 +26,13 @@ final class DcmClient {
     private static final String PKG = "com.ts.car.dcm.dccontroller";
     private static final String CLS = "com.ts.car.dcm.dccontroller.connectionmanagerservice.CmService";
     private static final int SET_FAVORITE = 7, GET_FAVORITE = 8, IS_PROJECTION_SUPPORT = 9, GET_DEVICES = 13,
-            GET_ONLINE = 14, GET_PRIORITY = 19, CONNECT_BT = 32, DISCONNECT_OTHERS = 34;
+            GET_ONLINE = 14, GET_PRIORITY = 19, CONNECT_PROFILE = 35;
+    /** The service's own numbers for calls, music and contacts: in the order the car's CarPlay connects them, contacts last. */
+    private static final int[] PROFILES = {1, 4, 2};
     private static final String STUB = "Lts/car/dcm/common/aidl/IConnectionManagementService$Stub;";
     /** The commands this class sends, by the car's name for them, with the number built in above. */
     private static final Object[][] USED = {{"setFavoritePhone", SET_FAVORITE}, {"isProjectionSupport", IS_PROJECTION_SUPPORT}, {"getDevices", GET_DEVICES},
-            {"getOnlineDevices", GET_ONLINE}, {"connectBtDevice", CONNECT_BT}, {"disconnectOtherBtDevices", DISCONNECT_OTHERS}};
+            {"getOnlineDevices", GET_ONLINE}, {"connectBtProfile", CONNECT_PROFILE}};
     /** The numbers the reads use: the built-in ones until {@link #useCarNumbers} finds this car's. */
     private int devicesCode = GET_DEVICES, onlineCode = GET_ONLINE, supportCode = IS_PROJECTION_SUPPORT;
 
@@ -166,11 +168,30 @@ final class DcmClient {
 
     // ---- writes ---------------------------------------------------------------------------------
 
+    private Map<String, Integer> carNumbers;
+
     /**
-     * Make this phone the car's preferred one and ask the car to connect it; optionally drop other phones.
+     * Ask the car to connect a phone it is paired with. The number is this car's own; without it nothing is sent. The answer says only that the car
+     * is trying: whether the phone comes is seen in {@link #phones}. Asked twice, because the service opens its Bluetooth side on the first request.
+     */
+    Outcome connectPhone(String devId, String mac) {
+        if (carNumbers == null) carNumbers = Codes.inPackage(ctx, PKG, STUB);
+        Integer code = carNumbers.get("connectBtProfile");
+        if (code == null) return new Outcome(false, "connect not asked (this car has no such command)");
+        for (int go = 0; go < 2; go++) {
+            if (go > 0) SystemClock.sleep(1500);
+            int taken = 0;
+            for (int profile : PROFILES) if (call(code).writeString(devId).writeString(mac).writeInt(profile).readBoolean(false)) taken++;
+            if (taken > 0) return new Outcome(true, "connect requested (" + taken + " of " + PROFILES.length + ")");
+        }
+        return new Outcome(false, "connect refused");
+    }
+
+    /**
+     * Make this phone the car's preferred one and ask the car to connect it.
      * Looks the phone up by Bluetooth address (the profile stores that, the car's own id for it is internal).
      */
-    Outcome preferPhone(String mac, boolean connect, boolean dropOthers) {
+    Outcome preferPhone(String mac) {
         if (!connect(4000)) return new Outcome(false, "the car's phone connection service didn't answer");
         List<Phone> all = phones();
         if (all == null) return new Outcome(false, "the car didn't list its phones");
@@ -179,27 +200,17 @@ final class DcmClient {
         if (p == null) return new Outcome(false, "the car doesn't know that phone (not paired with the car?)");
         StringBuilder sb = new StringBuilder();
         boolean ok = true;
-        boolean fav = callBool(SET_FAVORITE, p.devId, null);
+        boolean fav = call(SET_FAVORITE).writeString(p.devId).readBoolean(false);
         sb.append("favourite ").append(fav ? "set" : "refused");
         ok &= fav;
-        if (connect && !p.online) {
-            boolean c = callBool(CONNECT_BT, p.devId, p.mac);
-            sb.append(", connect ").append(c ? "requested" : "refused");
-            ok &= c;
-        } else if (connect) sb.append(", already connected");
-        if (dropOthers) {
-            boolean o = callBool(DISCONNECT_OTHERS, p.devId, p.mac);
-            sb.append(", other phones ").append(o ? "dropped" : "not dropped");
-            ok &= o;
+        if (p.online) sb.append(", already connected");
+        else {
+            Outcome c = connectPhone(p.devId, p.mac);
+            sb.append(", ").append(c.text);
+            ok &= c.ok;
         }
         Log.w(TAG, "dcm preferPhone: " + sb);
         return new Outcome(ok, sb.toString());
-    }
-
-    private boolean callBool(int code, String a, String b) {
-        BinderCall c = call(code).writeString(a);
-        if (b != null) c.writeString(b);
-        return c.readBoolean(false);
     }
 
     /** A call to the connection service; with no connection it fails like any other call. */

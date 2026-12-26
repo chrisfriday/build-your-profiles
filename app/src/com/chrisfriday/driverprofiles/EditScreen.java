@@ -292,15 +292,6 @@ final class EditScreen {
                 set ? Lang.t("phone.chosen.hint", p.name) : Lang.t("phone.notchosen.hint", p.name), trailing, null));
         if (set) {
             card.addView(Panels.divider(a));
-            final LinearLayout drop = Panels.vertical(a);
-            drop.addView(Panels.divider(a));
-            drop.addView(prefToggle(Lang.t("phone.drop"), Lang.t("phone.drop.hint"),
-                    p.phoneDropOthers, on -> change(x -> x.phoneDropOthers = on)));
-            Motion.folded(drop, p.phoneConnect);
-            card.addView(prefToggle(Lang.t("phone.connect"), Lang.t("phone.connect.hint"),
-                    p.phoneConnect, on -> { change(x -> x.phoneConnect = on); Motion.unfold(drop, on); }));
-            card.addView(drop);
-            card.addView(Panels.divider(a));
             if (CheckPanel.carPlayProven(a)) card.addView(prefToggle(Lang.t("phone.carplay"), Lang.t("phone.carplay.hint", p.name),
                     p.phoneCarPlay, on -> change(x -> x.phoneCarPlay = on)));
             else card.addView(Panels.row(a, Lang.t("phone.carplay"), Lang.t("phone.carplay.locked"), null, null));

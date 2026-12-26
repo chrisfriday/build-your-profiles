@@ -52,6 +52,7 @@ public class ProfilesTest {
         asyncWrites();
         movementQueue();
         movementFreshState();
+        leftShort();
         specialModes();
         faults();
         seatChange();
@@ -335,10 +336,15 @@ public class ProfilesTest {
         Profile alex = s.create("Alex", null);
         check(s.findByPhone("AA:BB:CC:00:11:22") == null, "no phone chosen yet");
         Profile a = s.get(alex.id);
-        a.phoneMac = "AA:BB:CC:00:11:22"; a.phoneName = "Alex's iPhone"; a.phoneDropOthers = true; s.save(a);
+        a.phoneMac = "AA:BB:CC:00:11:22"; a.phoneName = "Alex's iPhone"; a.phoneCarPlay = false; s.save(a);
         Profile ab = s.get(alex.id);
-        check(ab.phoneMac.equals("AA:BB:CC:00:11:22") && ab.phoneName.equals("Alex's iPhone") && ab.phoneConnect && ab.phoneDropOthers,
+        check(ab.phoneMac.equals("AA:BB:CC:00:11:22") && ab.phoneName.equals("Alex's iPhone") && !ab.phoneCarPlay,
                 "your phone survives a reopen");
+        Map<String, Object> old = new HashMap<>(ab.toMap());   // as 1.0.4 wrote it, with the two switches that are gone
+        old.put("phoneConnect", false); old.put("phoneDropOthers", true);
+        Profile was = Profile.fromMap(old);
+        check("AA:BB:CC:00:11:22".equals(was.phoneMac) && !was.toMap().containsKey("phoneConnect") && !was.toMap().containsKey("phoneDropOthers"),
+                "a file with the old connect and drop switches keeps its phone, and loses the switches");
         check(s.findByPhone("aa:bb:cc:00:11:22").id.equals(alex.id), "phone lookup ignores case");
         check(s.create("Alex 3", ab).phoneMac == null, "a copy doesn't take the phone");
     }
@@ -518,6 +524,52 @@ public class ProfilesTest {
         ld.undo(again, 20_500);
         ld.lateMismatch(Setting.SEAT_POSITION, "Stopped.");
         check(told.size() == 2, "late result: nothing is announced about a load that was undone");
+    }
+
+    /** Where a Load left what it could not bring to its place (spec 7.2). The seat answers later, as the car's does. */
+    static void leftShort() throws Exception {
+        final FakeCarBackend inner = new FakeCarBackend();
+        inner.setPower(CarState.Power.ON);
+        final CarState[] fresh = {new CarState(CarState.Gear.P, 0, CarState.Power.ON, false, false, null)};
+        final Map<String, Object> seat = m("horizontal", 20);
+        final CarBackend.Capability slow = new CarBackend.Capability() {
+            public Setting setting() { return Setting.SEAT_POSITION; }
+            public boolean isSupported() { return true; }
+            public java.util.Set<String> fields() { return seat.keySet(); }
+            public Map<String, Object> read() { return new java.util.LinkedHashMap<>(seat); }
+            public void write(Map<String, Object> v) { }
+            public boolean asyncWrite() { return true; }
+            public void addListener(CarBackend.SettingListener l) { }
+            public void removeListener(CarBackend.SettingListener l) { }
+        };
+        CarBackend car = new CarBackend() {
+            public String name() { return "slow seat"; }
+            public Capability capability(Setting s) { return s == Setting.SEAT_POSITION ? slow : inner.capability(s); }
+            public CarState state() { return fresh[0]; }
+            public CarState freshState() { return fresh[0]; }
+            public void addCarListener(CarListener l) { }
+            public void removeCarListener(CarListener l) { }
+        };
+        ProfileLoader ld = new ProfileLoader(car);
+        Profile p = new Profile(); p.id = "p"; p.name = "P";
+        tick(p, Setting.SEAT_POSITION, m("horizontal", 80));
+        ld.load(p, 0);
+        check(ld.moving("p", 1000) && !ld.moving("other", 1000), "left short: the seat is on its way");
+        check(!ld.moving("p", ProfileLoader.MOVE_SURELY_OVER_MS), "left short: a move that never reports back is not waited for for ever");
+        seat.put("horizontal", 50);
+        ld.lateMismatch(Setting.SEAT_POSITION, "Stopped. The car left Park.");
+        check(!ld.moving("p", 2000) && m("horizontal", 50).equals(ld.leftShort("p").get(Setting.SEAT_POSITION)), "left short: stopped half way, and where is remembered: " + ld.leftShort("p"));
+        check(ld.leftShort("other").isEmpty(), "left short: only for the profile that was loaded");
+        ld.load(p, 10_000);
+        seat.put("horizontal", 80);
+        ld.lateMismatch(Setting.SEAT_POSITION, null);
+        check(ld.leftShort("p").isEmpty() && !ld.moving("p", 11_000), "left short: arrived, nothing is");
+
+        seat.put("horizontal", 20);
+        fresh[0] = new CarState(CarState.Gear.D, 30, CarState.Power.ON, false, false, null);
+        ld.load(p, 20_000);
+        ld.tick(20_000 + 11 * 60_000);   // given up waiting for Park
+        check(ld.queued().isEmpty() && m("horizontal", 20).equals(ld.leftShort("p").get(Setting.SEAT_POSITION)), "left short: a move that never began leaves the seat where it was");
     }
 
     static void specialModes() throws Exception {

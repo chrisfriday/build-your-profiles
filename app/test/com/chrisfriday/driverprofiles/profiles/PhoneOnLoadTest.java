@@ -14,7 +14,7 @@ public class PhoneOnLoadTest {
         boolean opens = true, there = true, closed, wanted = true, overtaken;
         int sends;
         RuntimeException boom;
-        @Override public PhoneOnLoad.Answer preferPhone(String mac, boolean drop) { calls.add("prefer " + mac + " drop=" + drop); if (boom != null) throw boom; return answer; }
+        @Override public PhoneOnLoad.Answer preferPhone(String mac) { calls.add("prefer " + mac); if (boom != null) throw boom; return answer; }
         @Override public CarPlayFollow.Env openCarPlay() {
             calls.add("open");
             if (!opens) return null;
@@ -40,53 +40,49 @@ public class PhoneOnLoadTest {
 
     public static void main(String[] a) {
         FakeCar c = new FakeCar();
-        PhoneOnLoad.run(c, "AA", true, true, false, () -> true);
-        check("connect only: the phone is asked, drop passed on", c.calls.equals(java.util.Arrays.asList("prefer AA drop=true")));
-        check("connect only: CarPlay not opened", !c.calls.contains("open"));
-        check("connect only: result logged", c.logged("your phone (ok): done"));
+        PhoneOnLoad.run(c, "AA", false, () -> true);
+        check("without CarPlay: the phone is asked", c.calls.equals(java.util.Arrays.asList("prefer AA")));
+        check("without CarPlay: CarPlay not opened", !c.calls.contains("open"));
+        check("without CarPlay: result logged", c.logged("your phone (ok): done"));
 
         c = new FakeCar(); c.answer = new PhoneOnLoad.Answer(false, "not paired");
-        PhoneOnLoad.run(c, "AA", true, false, true, () -> true);
+        PhoneOnLoad.run(c, "AA", true, () -> true);
         check("a refused phone is logged as FAILED", c.logged("your phone (FAILED): not paired"));
         check("a refused phone does not stop CarPlay following", c.calls.contains("open"));
 
         c = new FakeCar();
-        PhoneOnLoad.run(c, "AA", false, false, true, () -> true);
-        check("CarPlay only: the phone is not asked", !c.calls.contains("prefer AA drop=false"));
-        check("CarPlay only: followed and closed", c.calls.contains("open") && c.closed);
-        check("CarPlay only: outcome logged", c.logged("load: CarPlay "));
+        PhoneOnLoad.run(c, "AA", true, () -> true);
+        check("with CarPlay: the phone is asked for first, then CarPlay is opened", c.calls.equals(java.util.Arrays.asList("prefer AA", "open", "close")));
+        check("with CarPlay: followed and closed", c.calls.contains("open") && c.closed);
+        check("with CarPlay: outcome logged", c.logged("load: CarPlay "));
         check("a stopped follow says nothing on screen", c.told == null);
 
         c = new FakeCar(); c.opens = false;
-        PhoneOnLoad.run(c, "AA", false, false, true, () -> true);
+        PhoneOnLoad.run(c, "AA", true, () -> true);
         check("CarPlay cannot open: left alone, reason logged", c.logged("CarPlay left alone, no CarPlay here"));
         check("CarPlay cannot open: nothing to close", !c.closed);
         check("CarPlay cannot open: said on screen", c.told == CarPlayFollow.Why.NO_SERVICE);
 
-        c = new FakeCar();
-        PhoneOnLoad.run(c, "AA", false, false, false, () -> true);
-        check("nothing asked for: the car is not touched", c.calls.isEmpty() && c.log.isEmpty());
-
         c = new FakeCar(); c.boom = new IllegalStateException("service gone");
-        PhoneOnLoad.run(c, "AA", true, false, true, () -> true);
+        PhoneOnLoad.run(c, "AA", true, () -> true);
         check("a crash is only logged, and CarPlay is not tried", c.logged("service gone") && !c.calls.contains("open"));
 
         c = new FakeCar();
-        PhoneOnLoad.run(c, "AA", true, false, true, () -> false);
+        PhoneOnLoad.run(c, "AA", true, () -> false);
         check("overtaken before it starts: the car is not touched", c.calls.isEmpty());
 
         c = new FakeCar(); c.there = false;
-        PhoneOnLoad.run(c, "AA", false, false, true, () -> true);
+        PhoneOnLoad.run(c, "AA", true, () -> true);
         check("still wanted: the move is asked", c.sends == 1);
 
         c = new FakeCar(); c.there = false; c.overtaken = true;
         final FakeCar car = c;
-        PhoneOnLoad.run(c, "AA", false, false, true, () -> car.wanted);
+        PhoneOnLoad.run(c, "AA", true, () -> car.wanted);
         check("overtaken while looking: no move asked, link closed", c.sends == 0 && c.closed);
         check("overtaken: nothing said on screen", c.told == null);
 
         c = new FakeCar(); c.there = false;
-        PhoneOnLoad.run(c, "AA", false, false, true, () -> true);
+        PhoneOnLoad.run(c, "AA", true, () -> true);
         check("the car moving does not stop the move: it is asked", c.sends == 1);
 
         if (fails > 0) { System.out.println(fails + " FAILED"); System.exit(1); }

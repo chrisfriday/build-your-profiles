@@ -169,7 +169,7 @@ public final class Gates {
         fit(t, "body:hasMessage(156)", E, page + "the HUD page exists when body.hasMessage(156) reads 1", v -> v == 1);
         fit(t, "setting:getHudModeParams", E, page + "the HUD's full set of controls when it reads 1", v -> v == 1);
         // issue 11: the gates are ASSUMED to read 1 or more when fitted; nothing below has been seen on a BYD screen or a car
-        fit(t, "body:getOperationMode", A, "ASSUMED: drive mode is there when the car answers 1 or more", v -> v >= 1);
+        fit(t, "body:getOperationMode", A, "a real Sealion 7 answered 2 (Eco) on 2026-12-04 and 0 in every report since, so 0 is no reading, not proof that it is missing: there when the car answers at all", v -> v >= 0);
         fit(t, "selfstudy:getCreepConfig", A, "ASSUMED: creep mode is there when this reads 1 or more", v -> v >= 1);
         fit(t, "selfstudy:getIntelligentLockSupport", A, "ASSUMED: auto-lock is there when this reads 1 or more", v -> v >= 1);
         fit(t, "selfstudy:getLockCarRiseWindowSupport", A, "ASSUMED: close windows on lock is there when this reads 1 or more", v -> v >= 1);

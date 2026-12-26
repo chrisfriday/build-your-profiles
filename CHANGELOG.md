@@ -2,6 +2,15 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.5
+
+- **CarPlay moves to the profile's phone when another phone is on it.** The app used to wait for the profile's phone to connect first, which it does not do while another phone has CarPlay. It now waits 10 seconds, then asks for CarPlay on it directly, as the car's own Connected Devices page does. If that phone is not in the car, CarPlay goes back to the phone that had it after about a minute.
+- **A seat move cut short by driving off is not offered for saving.** The car stops the seat when it is put into Drive. Parking used to ask whether to save that half-way position to the profile. The same goes for mirrors, and for a move that never began. A part you move yourself afterwards is still offered.
+- **Driving mode is no longer hidden when the car does not say which mode it is in.** Check settings asks what the car shows, tries each mode and puts the first one back. Until it passes there, a profile does not change the mode. Undo cannot put the mode back on a car that does not report it.
+- **Disconnect other phones is gone.** The car's own command for it disconnects the wrong phone, and stops the car connecting that phone by itself afterwards. CarPlay still moves from the other phone.
+- **Connect it when this profile loads is gone.** The car is always asked to connect a chosen phone when its profile loads. To stop that, remove the phone from the profile. This also applies to a profile that had it switched off.
+- **The CarPlay log says what the car listed** while a load waits for a phone, with phones as numbers only.
+
 ## 1.0.4
 
 - **The floating picker shows at every switch-on.** It no longer skips the picker when the car is already out of Park or in a special mode, and driving off no longer closes it. It hides while the car is in Reverse and comes back after.

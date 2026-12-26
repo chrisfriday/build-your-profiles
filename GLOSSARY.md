@@ -121,7 +121,7 @@ The phone CarPlay is running on now. The car's CarPlay service remembers the las
 _Avoid_: Active phone, favourite
 
 **Phone presence**:
-Whether the car can tell that a particular phone is in or near it. Switching CarPlay to a phone that is not there drops the one that is, so a switch needs presence first. The car's connected list is what the app uses: it asks only for a phone the car lists as connected and able to do wireless CarPlay.
+Whether the car can tell that a particular phone is in or near it. Switching CarPlay to a phone that is not there drops the one that is, and the car's connected list does not settle it: a phone in the car stays unconnected while another phone has CarPlay. So a load asks for the profile's phone once even when it is not listed as connected, and gives CarPlay back if it does not come. The check in Check settings still asks only for a connected phone.
 _Avoid_: Online, connected (the car's connected list is only the candidate)
 
 **Staged photo**:

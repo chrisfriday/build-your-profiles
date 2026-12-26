@@ -60,6 +60,13 @@ public final class ProfileLoader implements LateReport {
         public final List<String> notes = new ArrayList<>();
         public SpecialMode mode;
         public boolean undone;
+        /**
+         * The things that travel (seat, mirrors, sunshade) that this Load has not brought to the Profile's position, with where each was left: where it
+         * stood before the Load, or where its move ended short (the car was put into Drive). See {@link ProfileLoader#leftShort}.
+         */
+        private final Map<Setting, Map<String, Object>> leftAt = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Moves under way, with when each began. */
+        private final Map<Setting, Long> travelling = new java.util.concurrent.ConcurrentHashMap<>();
         /** Nobody has been loaded since (Guest): problems that come in late are still recorded, and no longer announced. */
         private boolean silenced;
 
@@ -113,6 +120,22 @@ public final class ProfileLoader implements LateReport {
     }
 
     public List<Setting> queued() { return new ArrayList<>(queue); }
+
+    public Map<Setting, Map<String, Object>> leftShort(String profileId) {
+        Result r = finished;
+        return r == null || r.undone || !r.profileId.equals(profileId) ? new LinkedHashMap<>() : new LinkedHashMap<>(r.leftAt);
+    }
+
+    /** Longer than any move is allowed to take ({@link Movement#HELD_TIMEOUT_MS}): one that has said nothing by then is not waited for. */
+    static final long MOVE_SURELY_OVER_MS = Movement.HELD_TIMEOUT_MS + 5_000;
+
+    /** That profile's Load has something travelling at this moment, so where it is now means nothing yet. */
+    public boolean moving(String profileId, long now) {
+        Result r = finished;
+        if (r == null || !r.profileId.equals(profileId)) return false;
+        for (long began : r.travelling.values()) if (now - began < MOVE_SURELY_OVER_MS) return true;
+        return false;
+    }
 
     /**
      * Load a profile. Non-movement settings are always applied (unless a special mode controls them);
@@ -182,6 +205,7 @@ public final class ProfileLoader implements LateReport {
         for (Setting s : plan) {
             try { r.snapshot.put(s, car.capability(s).read()); }
             catch (CarBackend.CarException ex) { r.failures.put(s, "couldn't read before applying: " + ex.getMessage()); }
+            if (travels(s) && r.snapshot.get(s) != null) r.leftAt.put(s, r.snapshot.get(s));   // until it has arrived
         }
 
 
@@ -193,7 +217,7 @@ public final class ProfileLoader implements LateReport {
                 continue;
             }
             boolean weather = s == Setting.SEAT_CLIMATE && byWeather != null;
-            writeOne(s, weather ? byWeather : p.settings.get(s.key).config, r);
+            writeOne(s, weather ? byWeather : p.settings.get(s.key).config, r, now);
             if (weather && r.failures.containsKey(s)) r.notes.add("seat by weather: the car refused, " + r.failures.get(s));
         }
         if (!movement.isEmpty()) {
@@ -246,7 +270,7 @@ public final class ProfileLoader implements LateReport {
             }
             dropFirst();
             current.queued.remove(s);
-            writeOne(s, currentProfile.settings.get(s.key).config, current);
+            writeOne(s, currentProfile.settings.get(s.key).config, current, now);
         }
     }
 
@@ -262,7 +286,13 @@ public final class ProfileLoader implements LateReport {
 
     /** A movement the car carries out over some seconds has ended elsewhere than asked ("Stopped. The car left Park."), or a late write did not stick. */
     @Override public synchronized void lateMismatch(Setting s, String problem) {
-        if (current == null || problem == null || !current.applied.contains(s)) return;
+        if (current == null || !current.applied.contains(s)) return;
+        if (travels(s)) {
+            current.travelling.remove(s);
+            if (problem == null) current.leftAt.remove(s);
+            else noteWhereLeft(s, current);
+        }
+        if (problem == null) return;
         current.mismatches.put(s, problem);
         announce(s);
     }
@@ -270,8 +300,17 @@ public final class ProfileLoader implements LateReport {
     /** A late write did not go out: the Setting counts as failed, not applied, so an Undo leaves it alone. */
     @Override public synchronized void lateFailure(Setting s, String problem) {
         if (current == null || problem == null || !current.applied.remove(s)) return;
+        current.travelling.remove(s);
         current.failures.put(s, problem);
         announce(s);
+    }
+
+    /** A Setting the car takes time to carry out by moving something. */
+    private static boolean travels(Setting s) { return s.tolerance() > 0; }
+
+    /** Its move ended short: remember where it stands. Unreadable: what was known before stays. */
+    private void noteWhereLeft(Setting s, Result r) {
+        try { r.leftAt.put(s, car.capability(s).read()); } catch (CarBackend.CarException ignored) { }
     }
 
     private void announce(Setting s) {
@@ -297,7 +336,7 @@ public final class ProfileLoader implements LateReport {
         return s;
     }
 
-    private void writeOne(Setting s, Map<String, Object> config, Result r) {
+    private void writeOne(Setting s, Map<String, Object> config, Result r, long now) {
         CarBackend.Capability cap = car.capability(s);
         try {
             cap.write(new LinkedHashMap<>(config));
@@ -307,6 +346,7 @@ public final class ProfileLoader implements LateReport {
         }
         r.applied.add(s);
         if (cap.asyncWrite()) {   // applied by the service a moment later: nothing to read back yet
+            if (travels(s)) r.travelling.put(s, now);
             if (s.switchesSafetyOff(config)) r.safetyOff.add(Lang.t("loader.safetyoff", shortName(s)));
             return;
         }
@@ -321,6 +361,7 @@ public final class ProfileLoader implements LateReport {
                 diff = diff(wanted, cap.read(), s.tolerance());
             }
             if (diff != null) r.mismatches.put(s, diff);
+            if (travels(s)) { if (diff == null) r.leftAt.remove(s); else noteWhereLeft(s, r); }
         } catch (CarBackend.CarException ex) {
             r.mismatches.put(s, "couldn't read back: " + ex.getMessage());
         }

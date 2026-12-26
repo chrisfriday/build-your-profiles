@@ -220,10 +220,10 @@ final class Cars {
                          */
                         @Override public void preferPhone(final Profile p, final java.util.function.BooleanSupplier stillWanted) {
                             final String mac = p.phoneMac;
-                            final boolean drop = p.phoneDropOthers, connect = p.phoneConnect, carPlay = p.phoneCarPlay && CheckPanel.carPlayProven(app);
+                            final boolean carPlay = p.phoneCarPlay && CheckPanel.carPlayProven(app);
                             final String name = p.name;
                             if (p.phoneCarPlay && !carPlay) CarPlayLog.write(app, "load: CarPlay not moved, the check at the car has not passed");
-                            new Thread(() -> PhoneOnLoad.run(phoneCar(app, name), mac, connect, drop, carPlay, stillWanted), "driverprofiles-phone").start();
+                            new Thread(() -> PhoneOnLoad.run(phoneCar(app, name), mac, carPlay, stillWanted), "driverprofiles-phone").start();
                         }
                     });
         }
@@ -234,10 +234,10 @@ final class Cars {
     private static PhoneOnLoad.Car phoneCar(final Context app, final String name) {
         return new PhoneOnLoad.Car() {
             private CarPlayLink link;
-            @Override public PhoneOnLoad.Answer preferPhone(String mac, boolean dropOthers) {
+            @Override public PhoneOnLoad.Answer preferPhone(String mac) {
                 DcmClient dcm = new DcmClient(app);
                 try {
-                    DcmClient.Outcome o = dcm.preferPhone(mac, true, dropOthers);
+                    DcmClient.Outcome o = dcm.preferPhone(mac);
                     return new PhoneOnLoad.Answer(o.ok, o.text);
                 } finally { dcm.disconnect(); }
             }

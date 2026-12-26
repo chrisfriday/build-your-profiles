@@ -41,7 +41,7 @@ final class CarReport {
         List<com.chrisfriday.driverprofiles.profiles.CarPlayReport.Row> rows = new ArrayList<>();
         try {
             for (com.chrisfriday.driverprofiles.profiles.Profile p : Cars.store(c).list())
-                rows.add(new com.chrisfriday.driverprofiles.profiles.CarPlayReport.Row(p.phoneMac != null, p.phoneConnect, p.phoneCarPlay));
+                rows.add(new com.chrisfriday.driverprofiles.profiles.CarPlayReport.Row(p.phoneMac != null, p.phoneCarPlay));
         } catch (java.io.IOException | RuntimeException e) {
             Log.w(Cars.TAG, "car report: profiles: " + e);
         }

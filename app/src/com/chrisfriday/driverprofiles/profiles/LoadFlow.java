@@ -96,7 +96,7 @@ public final class LoadFlow {
         effects.loadedChanged();
         effects.closePickers();
         for (String line : r.notes) effects.startupLog(line);
-        if (p.phoneMac != null && (p.phoneConnect || p.phoneCarPlay)) {
+        if (p.phoneMac != null) {
             final int gen = generation;
             effects.preferPhone(p, () -> gen == generation);
         }

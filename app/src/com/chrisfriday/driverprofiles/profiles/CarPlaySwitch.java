@@ -4,8 +4,8 @@ import java.util.List;
 
 /**
  * When it is safe to ask the car to move wireless CarPlay to another phone (SPEC 9.12). Asking for a phone that is not there drops the phone that is on
- * CarPlay and wipes the car's memory of it, so a request goes out only for a phone the car lists as connected and able to do wireless CarPlay, and
- * only when it is known which phone is on CarPlay now. Pure Java.
+ * CarPlay and wipes the car's memory of it, so GO is only for a phone the car lists as connected and able to do wireless CarPlay, and only when it is
+ * known which phone is on CarPlay now. {@link CarPlayFollow} asks for a phone that is NOT_HERE once, and gives CarPlay back if it does not come. Pure Java.
  */
 public final class CarPlaySwitch {
     /** One phone as the car's connection manager lists it. {@code id} is the car's own name for it; {@code mac} is its Bluetooth address. */
