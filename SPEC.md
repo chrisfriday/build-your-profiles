@@ -67,7 +67,7 @@ The rules live in plain Java modules under `app/src/com/chrisfriday/driverprofil
 
 - **Drivers.** A card for each profile (photo, name, an Edit button), a Guest card that loads nothing, and Add driver. The loaded driver is highlighted.
 - **Edit, Car settings tab.** Every setting the car supports, grouped. Each has a tick box in the driver's accent colour. Unticked means the profile leaves that setting alone. Ticked expands the controls for it.
-- **Edit, Phone tab.** The driver's phone, from the car's own list. A chosen phone is always connected when the profile loads, so there is no switch for it. "Move CarPlay to this phone" is offered only once Check settings has passed it on this car.
+- **Edit, Phone tab.** The driver's phone, from the car's own list. A chosen phone is always connected when the profile loads, so there is no switch for it. "Move CarPlay to this phone" is offered when the vehicle file lists it as validated for the model, or once Check settings has passed it on this car.
 - **Edit, Profile preferences tab.** Name, photo (including moving and zooming it on the car's screen), accent colour, whether to offer to save changes after parking, delete.
 - **Settings.** The app's own switches, **Check settings**, **Car report** and the read-only **Car probe**.
 
@@ -164,7 +164,7 @@ Every setting is a tick box per profile. The table lists the settings the Sealio
 | Adaptive front light | Not checked on a car |
 | Blind spot detection | Not checked on a car |
 | Door open warning | Not checked on a car |
-| Driving mode | Passed Check settings on a car (2026-12-26), which does not report its mode |
+| Driving mode | Checked on a car, which does not report its mode |
 | Front cross traffic alert | Not checked on a car |
 | Media volume | Not checked on a car |
 | Rear collision warning | Not checked on a car |
@@ -193,7 +193,7 @@ Left out on purpose: one-pedal driving and the steering column position (not on 
 
 ## 11. Vehicle definitions and languages
 
-- `app/vehicles/<id>.json` describes one model: how to recognise it (`body.getAutoType`), its settings with a state, the fitment gates they need and a `validated` list of the fields Check settings has passed. A release build shows a field when the owner's own check passed it or the file lists it as validated for that model. A car software update does not hide anything. Check settings asks again.
+- `app/vehicles/<id>.json` describes one model: how to recognise it (`body.getAutoType`), its settings with a state, the fitment gates they need and a `validated` list of the fields Check settings has passed (and `phone.carplay|move` for moving CarPlay). A release build shows a field when the owner's own check passed it or the file lists it as validated for that model. A car software update does not hide anything. Check settings asks again.
 - A car whose model code no file lists is **unknown**. It offers only what was proven on the original app, plus an opt-in switch in Settings, with a warning, to use the Sealion 7 Premium settings.
 - Text the driver reads is looked up by key in `app/lang/<code>.txt`, English being the full list and the fallback. No translation ships yet. Right-to-left is not supported.
 

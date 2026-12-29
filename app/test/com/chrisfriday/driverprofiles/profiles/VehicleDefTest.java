@@ -45,6 +45,12 @@ public class VehicleDefTest {
         check(unknown != null && unknown.seatAxes.isEmpty() && !unknown.mirrors && !unknown.sunshade, "'unknown' moves nothing");
         check(sealion != null && sealion.matches(208) && sealion.has(Setting.AMBIENT) && !sealion.has(Setting.WHEEL_HEAT),
                 "the Sealion 7 Premium is model 208, has ambient lighting and no steering wheel heating");
+        check(sealion != null && sealion.validated.contains("drive.mode|mode") && sealion.validated.contains(ValidationStore.CARPLAY_MOVE), "the Sealion 7 Premium offers driving mode and moving CarPlay without the owner's own check");
+        ValidationStore own = new ValidationStore(null);
+        check(!own.carPlayShipped(), "moving CarPlay: not offered on a car whose model has not proven it");
+        final java.util.Set<String> onSealion = sealion == null ? java.util.Collections.<String>emptySet() : sealion.validated;
+        own.shipped(() -> onSealion);
+        check(own.carPlayShipped() && own.visible(Setting.DRIVE_MODE, "mode"), "moving CarPlay and driving mode: offered once the model's list is in");
         check(sealion != null && sealion.screens.get(0)[0] == 1920 && sealion.screens.get(0)[1] == 1080 && sealion.screens.get(0)[2] == 240, "the Sealion 7 Premium is laid out for 1920x1080 at 240 dpi");
 
         check(evo != null && evo.gates.isEmpty() && evo.autoTypes.isEmpty() && evo.settingGates.values().stream().allMatch(List::isEmpty), "the Atto 3 Evo lists no fitment answers (it asks its own, EvoWire's) and no model code, so nothing picks it");
@@ -54,6 +60,11 @@ public class VehicleDefTest {
         // picking by model code, the unknown-car fallback and screens
         java.util.List<VehicleDef> list = new java.util.ArrayList<>();
         for (File f : files) list.add(VehicleDef.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
+        for (VehicleDef d : list) for (String tag : d.validated) {
+            String[] kf = tag.split("\\|");
+            Setting s = Setting.byKey(kf[0]);
+            check(tag.equals(ValidationStore.CARPLAY_MOVE) || s != null && kf.length == 2 && s.field(kf[1]) != null, d.id + ": the validated entry " + tag + " is a field of the app");
+        }
         check(VehicleDef.pick(list, 208) != null && VehicleDef.pick(list, 208).id.equals("sealion7-premium-au"), "model code 208 picks the Sealion 7 Premium");
         check(VehicleDef.pick(list, 99999) != null && VehicleDef.pick(list, 99999).id.equals("unknown"), "a model code no file lists falls back to 'unknown'");
         check(VehicleDef.pick(new java.util.ArrayList<VehicleDef>(), 208) == null, "no definitions at all picks nothing (the app then hides nothing)");

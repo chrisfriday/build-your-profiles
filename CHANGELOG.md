@@ -2,6 +2,11 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.6
+
+- **Moving CarPlay works straight away on a Sealion 7 Premium.** It no longer needs a pass in Check settings first. A profile that already has a phone moves CarPlay to it from now on, unless **Move CarPlay to this phone** is switched off.
+- **Driving mode works straight away on a Sealion 7 Premium**, like the other settings checked on that model.
+
 ## 1.0.5
 
 - **CarPlay moves to the profile's phone when another phone is on it.** The app used to wait for the profile's phone to connect first, which it does not do while another phone has CarPlay. It now waits 10 seconds, then asks for CarPlay on it directly, as the car's own Connected Devices page does. If that phone is not in the car, CarPlay goes back to the phone that had it after about a minute.

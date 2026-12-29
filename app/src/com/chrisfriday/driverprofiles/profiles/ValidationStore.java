@@ -85,6 +85,12 @@ public final class ValidationStore {
 
     public void shipped(java.util.function.Supplier<java.util.Set<String>> fields) { shipped = fields; }
 
+    /** Moving CarPlay between phones, as the "validated" list names it: it is checked like a field but belongs to no Setting. */
+    public static final String CARPLAY_MOVE = "phone.carplay|move";
+
+    /** Moving CarPlay was proven on a real car of this model. */
+    public boolean carPlayShipped() { return shipped.get().contains(CARPLAY_MOVE); }
+
     /** The parts of {@code s} the app may show and write. */
     public synchronized Set<String> visibleFields(Setting s) {
         Set<String> out = new LinkedHashSet<>();

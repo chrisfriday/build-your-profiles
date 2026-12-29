@@ -558,8 +558,11 @@ final class CheckPanel implements CheckRun.Owner {
 
     private int carPlayCount() { return carPlayDue() ? 1 : 0; }
 
-    /** The CarPlay move has been seen to work on this car (a pass, on whatever software): the profiles' "Move CarPlay" lights up. */
-    static boolean carPlayProven(Context c) { return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CP_PASSED, "").isEmpty(); }
+    /** The CarPlay move works here: it passed on this car (on whatever software), or on a real car of this model unless the owner marked it as not on this one. The profiles' "Move CarPlay" lights up. */
+    static boolean carPlayProven(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return !p.getString(CP_PASSED, "").isEmpty() || p.getString(CP, null) == null && Cars.validation(c).carPlayShipped();
+    }
 
     /** The CarPlay check ({@link CarPlayCheck}) on its own thread; this panel draws what it says and carries its answers back. */
     private void carPlayRun() {

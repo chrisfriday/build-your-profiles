@@ -140,7 +140,7 @@
    ]
   },
   "drive.mode": {
-   "status": "assumed",
+   "status": "proven",
    "gates": [
     "body:getOperationMode"
    ]
@@ -492,7 +492,6 @@
   "cabin.ambient|colour",
   "cabin.ambient|dynamicMulticolour",
   "cabin.ambient|dynamicStyle",
-  "cabin.ambient|on",
   "cabin.ambient|rhythm",
   "cabin.ambient|rhythmStyle",
   "cabin.climate|ac",
@@ -527,8 +526,10 @@
   "drive.comfortparking|on",
   "drive.cruiseassist|on",
   "drive.lanealert|alert",
+  "drive.mode|mode",
   "drive.regen|level",
   "drive.signs|on",
-  "drive.steering|feel"
+  "drive.steering|feel",
+  "phone.carplay|move"
  ]
 }
