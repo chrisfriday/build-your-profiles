@@ -112,7 +112,9 @@ public final class ValidationWrite {
             if (!reading.containsKey(with)) return new Sent("the car gives no " + with + " to send with it", null);
             config.put(with, reading.get(with));
         }
-        return new Sent(null, load(config, now));
+        ProfileLoader.Result r = load(config, now);
+        if (setting == Setting.LANGUAGE && r.queued.contains(setting)) { loader.standAside(setting); return new Sent("the car is not in Park. Put it in Park and test this again", null); }
+        return new Sent(null, r);
     }
 
     /** Send the original value back through the app. Null when there is none to send (a write-only field). */

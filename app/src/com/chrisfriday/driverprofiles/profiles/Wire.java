@@ -114,6 +114,8 @@ public final class Wire {
         // the other two Android settings: not calls on the car, but numbers the app writes all the same
         put(t, Setting.TIME_FORMAT, "format", E, "Recorded by the maintainer.",
                 raw -> raw == 24 ? "24h" : raw == 12 ? (Object) "12h" : null, v -> number(v, "24h", 24, "12h", 12));
+        put(t, Setting.LANGUAGE, "language", A, "the code of BYD's own System > System > Language page: each language's number goes to the car (setting.setInternationalLanguage) and the Android language is changed after it. ASSUMED: that the number is the driver's display's. There is no getter: the language is read from Android",
+                CarLanguages::code, v -> CarLanguages.number(v) < 0 ? null : (Integer) CarLanguages.number(v));
         put(t, Setting.SCREEN_BRIGHTNESS, "level", E, "Recorded by the maintainer.",
                 raw -> Brightness.percentOf(raw) < 0 ? null : (Object) Brightness.percentOf(raw), v -> v instanceof Number ? Brightness.rawOf(((Number) v).intValue()) : null);
 

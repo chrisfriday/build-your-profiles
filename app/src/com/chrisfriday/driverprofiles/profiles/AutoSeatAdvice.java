@@ -16,12 +16,14 @@ public final class AutoSeatAdvice {
      * Load. A car that cannot be read is not nagged.
      */
     public static boolean advise(CarBackend car, Profile p) {
+        return applies(car) && (wantsOn(p) || isOn(car));
+    }
+
+    /** True when the car says it is on right now. A car without it, or that cannot be read, says no. */
+    public static boolean isOn(CarBackend car) {
         try {
-            if (!car.capability(Setting.SEAT_POSITION).isSupported()) return false;
             CarBackend.Capability easy = car.capability(Setting.EASY_ENTRY);
-            if (!easy.isSupported()) return false;
-            if (wantsOn(p)) return true;
-            return Boolean.TRUE.equals(easy.read().get("on"));
+            return easy.isSupported() && Boolean.TRUE.equals(easy.read().get("on"));
         } catch (CarBackend.CarException e) {
             return false;
         }

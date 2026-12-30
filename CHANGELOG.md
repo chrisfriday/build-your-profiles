@@ -2,6 +2,12 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.7
+
+- **Move the seat back when you park.** A new choice under **Settings > Parking**, off until you switch it on. Each time the car is put into Park, the driver's seat goes back and down, so a taller person can get in. Two sliders set how far, and **Try it now** shows it. It works for every driver, never moves the seat forward or up, and stops if the driver's door opens or the car leaves Park. It takes a few seconds, so wait for it before you open the door. Switching the car off does not stop it, opening the driver's door does. It also only moves when you are in Park. The car's own **Automatic Driver Seat** moves the same seat, so it is switched off and kept off while this is on, even if a profile has it on. Load a profile with a saved seat position to bring the seat back.
+- **Each driver can have their own car language.** **Car language**, under **Cabin** in a profile, changes the language of the car's own screens when the profile loads. It offers all the languages the car supports. The change is made in Park, because every open screen is drawn again. A profile loaded on the road changes it at the next stop in Park, and nothing happens if the car is already in that language. The app itself stays in English. On a Sealion 7 Premium it works without a pass in Check settings. It needs one new permission: run the last `adb` line in the README's install steps, or tap Start on the Background helper row.
+- **Lists to choose from show what is chosen now.** They open at the current choice with it marked, a row gives when you press it, and the marker moves to your choice before the list closes. This covers the app's own **Language** list and the longer choices in a profile.
+
 ## 1.0.6
 
 - **Moving CarPlay works straight away on a Sealion 7 Premium.** It no longer needs a pass in Check settings first. A profile that already has a phone moves CarPlay to it from now on, unless **Move CarPlay to this phone** is switched off.

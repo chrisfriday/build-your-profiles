@@ -9,6 +9,12 @@ import android.util.Log;
  * any screen exists (spec 8.2).
  */
 public class App extends Application {
+    /** The app follows the car's language until the driver picks one, and a profile can change the car's while the app runs. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        LangLoader.init(this);
+    }
+
     @Override public void onCreate() {
         super.onCreate();
         LangLoader.init(this);

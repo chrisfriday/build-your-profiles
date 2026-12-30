@@ -30,6 +30,20 @@ public final class AppSettings {
     public boolean useReferenceSettings() { return store.getBoolean("use_reference_settings", false); }
     public void setUseReferenceSettings(boolean on) { store.putBoolean("use_reference_settings", on); }
 
+    // ---- moving the seat back in Park (MakeRoom) ---------------------------------------------------------
+
+    /** Move the driver's seat back and down each time the car is parked. Off until the owner chooses it. */
+    public boolean makeRoom() { return store.getBoolean("make_room", false); }
+    public void setMakeRoom(boolean on) { store.putBoolean("make_room", on); }
+
+    /** How far back and how far down: 100 is all the way, 0 leaves that part of the seat alone. */
+    public int makeRoomBack() { return percent("make_room_back"); }
+    public int makeRoomDown() { return percent("make_room_down"); }
+    public void setMakeRoomBack(int percent) { store.putInt("make_room_back", percent); }
+    public void setMakeRoomDown(int percent) { store.putInt("make_room_down", percent); }
+
+    private int percent(String key) { return Math.max(0, Math.min(100, store.getInt(key, 80))); }
+
     // ---- the home screen card ---------------------------------------------------------------------------
 
     /** How many drivers the home screen card can be set to show: two on a card the size of BYD's small ones, up to four on one as wide as its largest. */

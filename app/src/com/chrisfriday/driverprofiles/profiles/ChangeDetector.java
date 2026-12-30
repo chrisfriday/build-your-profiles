@@ -143,7 +143,9 @@ public final class ChangeDetector {
             Map<String, Object> out = new LinkedHashMap<>(seen);
             for (Map.Entry<String, Object> f : l.getValue().entrySet()) {
                 Object saved = e.config.get(f.getKey());
-                if (apart(f.getValue(), saved) > s.tolerance() && apart(seen.get(f.getKey()), f.getValue()) <= s.tolerance() + COAST) out.put(f.getKey(), saved);
+                boolean number = f.getValue() instanceof Number;
+                if (number ? apart(f.getValue(), saved) > s.tolerance() && apart(seen.get(f.getKey()), f.getValue()) <= s.tolerance() + COAST
+                        : saved != null && !saved.equals(f.getValue()) && f.getValue() != null && f.getValue().equals(seen.get(f.getKey()))) out.put(f.getKey(), saved);
             }
             now.put(s, out);
         }

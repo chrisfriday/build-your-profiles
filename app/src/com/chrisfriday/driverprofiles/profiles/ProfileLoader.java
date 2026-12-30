@@ -27,7 +27,7 @@ public final class ProfileLoader implements LateReport {
             Setting.CLUSTER_THEME, Setting.CLUSTER_CENTRE,
             Setting.AUTO_WIPER, Setting.MIRROR_FOLD, Setting.LOCK_BEHAVIOUR, Setting.WELCOME, Setting.EASY_ENTRY, Setting.HEADLIGHT_HEIGHT, Setting.ADAPTIVE_LIGHT,
             Setting.WINDOW_SHORTCUTS, Setting.HOME_LIGHTS, Setting.COMFORT_PARKING, Setting.AC_EXTRAS, Setting.RANGE_DISPLAY, Setting.INSTRUMENT, Setting.CLUSTER_BRIGHTNESS, Setting.DISPLAY_MODE, Setting.SCREENSAVER, Setting.ADAPTIVE_BRIGHTNESS, Setting.TIME_FORMAT,
-            Setting.SUNSHADE, Setting.SEAT_POSITION, Setting.MIRROR_POSITION);
+            Setting.SUNSHADE, Setting.LANGUAGE, Setting.SEAT_POSITION, Setting.MIRROR_POSITION);
 
     /** Motors stop a little short or long; a read-back this close counts as a match. */
     public static final int MOVEMENT_TOLERANCE = Setting.MOVEMENT_TOLERANCE;
@@ -108,6 +108,11 @@ public final class ProfileLoader implements LateReport {
         this.car = car;
     }
 
+    private java.util.function.BooleanSupplier autoSeatOff = () -> false;
+
+    /** While {@code when} says so, a Load leaves the car's Automatic Driver Seat off whatever the Profile has ({@link MakeRoom} moves the same seat). */
+    void keepAutoSeatOff(java.util.function.BooleanSupplier when) { autoSeatOff = when; }
+
     // What the screens ask. None of these waits for a Load in progress: a slow car would freeze the screen that asks.
 
     /** The last Load that finished, or null. */
@@ -165,7 +170,26 @@ public final class ProfileLoader implements LateReport {
         if (missedTick) { missedTick = false; tick(now); }
     }
 
+    private volatile Runnable writing = () -> { };
+
+    /** Told when a Load or an Undo is about to write to the car. Called with the loader's lock held. */
+    public void onWriting(Runnable listener) { writing = listener; }
+
+    /**
+     * Something else is about to move {@code s}: a move of it still waiting for Park is dropped, and one under way is no longer this Load's.
+     * @return false while a Load or an Undo is at work, which keeps it
+     */
+    public boolean standAside(Setting s) {
+        if (working) return false;   // before the lock: the caller must not wait for a slow Load
+        synchronized (this) {
+            if (queue.contains(s)) { List<Setting> rest = new ArrayList<>(queue); rest.remove(s); queue = rest; }
+            if (current != null) { current.queued.remove(s); current.travelling.remove(s); }
+            return true;
+        }
+    }
+
     private Result make(Profile p, long now, boolean allowMovement) {
+        writing.run();
         clearQueue("another profile loaded", true);
         Result r = new Result(p, now);
         if (notApplied != null && p.id.equals(notApplied.profileId)) notApplied = null;
@@ -212,8 +236,10 @@ public final class ProfileLoader implements LateReport {
         List<Setting> movement = new ArrayList<>();
         for (Setting s : plan) {
             if (r.failures.containsKey(s)) continue;
-            if (s.movement) {
-                if (allowMovement) movement.add(s); else r.movementSkipped.add(s);
+            if (s.waitsForPark()) {
+                if (s.movement && !allowMovement) r.movementSkipped.add(s);
+                else if (!s.movement && diff(p.settings.get(s.key).config, r.snapshot.get(s), 0) == null) { r.applied.add(s); r.leftAt.remove(s); }   // the language is right already: nothing to wait for
+                else movement.add(s);
                 continue;
             }
             boolean weather = s == Setting.SEAT_CLIMATE && byWeather != null;
@@ -260,8 +286,8 @@ public final class ProfileLoader implements LateReport {
         // between two moves stops everything that is left (spec 4.4 "abort immediately").
         while (!queue.isEmpty()) {
             CarState st = car.freshState();   // read now: nothing moves on a reading that is seconds old
-            if (!st.movementAllowed()) return;
             Setting s = queue.get(0);
+            if (!mayGo(s, st)) return;
             if (st.mode != null && st.mode.controls(s)) {
                 dropFirst();
                 current.queued.remove(s);
@@ -273,6 +299,9 @@ public final class ProfileLoader implements LateReport {
             writeOne(s, currentProfile.settings.get(s.key).config, current, now);
         }
     }
+
+    /** The language needs Park alone. It is queued first, so an open door holds up the seat and not the language. */
+    private static boolean mayGo(Setting s, CarState st) { return s.movement ? st.movementAllowed() : st.isParked(); }
 
     private void dropFirst() { queue = new ArrayList<>(queue.subList(1, queue.size())); }
 
@@ -305,8 +334,8 @@ public final class ProfileLoader implements LateReport {
         announce(s);
     }
 
-    /** A Setting the car takes time to carry out by moving something. */
-    private static boolean travels(Setting s) { return s.tolerance() > 0; }
+    /** A Setting that may not be where the Profile wants it when the Load is over: the car takes time to move it, or it waits for Park. */
+    private static boolean travels(Setting s) { return s.tolerance() > 0 || s.waitsForPark(); }
 
     /** Its move ended short: remember where it stands. Unreadable: what was known before stays. */
     private void noteWhereLeft(Setting s, Result r) {
@@ -329,6 +358,7 @@ public final class ProfileLoader implements LateReport {
     static String movementLabel(List<Setting> l) {
         boolean seat = l.contains(Setting.SEAT_POSITION), mir = l.contains(Setting.MIRROR_POSITION);
         List<String> parts = new ArrayList<>();
+        if (l.contains(Setting.LANGUAGE)) parts.add(Setting.LANGUAGE.label());
         if (seat) parts.add(Lang.t("loader.seat"));
         if (mir) parts.add(Lang.t("loader.mirrors"));
         if (parts.isEmpty()) return Lang.t("loader.movement");
@@ -338,6 +368,10 @@ public final class ProfileLoader implements LateReport {
 
     private void writeOne(Setting s, Map<String, Object> config, Result r, long now) {
         CarBackend.Capability cap = car.capability(s);
+        if (s == Setting.EASY_ENTRY && autoSeatOff.getAsBoolean()) {
+            config = new LinkedHashMap<>(config);
+            config.put("on", Boolean.FALSE);
+        }
         try {
             cap.write(new LinkedHashMap<>(config));
         } catch (CarBackend.CarException ex) {
@@ -418,6 +452,7 @@ public final class ProfileLoader implements LateReport {
     private List<Setting> putBack(Result asked, List<Result> tries, long now) {
         List<Setting> done = new ArrayList<>();
         if (!asked.undoAvailable(now)) return done;
+        writing.run();
         Map<Setting, Map<String, Object>> before = new java.util.EnumMap<>(Setting.class);
         java.util.Set<Setting> applied = java.util.EnumSet.noneOf(Setting.class);
         for (Result t : tries) {
@@ -433,7 +468,7 @@ public final class ProfileLoader implements LateReport {
         for (Map.Entry<Setting, Map<String, Object>> e : before.entrySet()) {
             Setting s = e.getKey();
             if (!applied.contains(s)) continue;            // never touched, nothing to undo
-            if (s.movement && !st.movementAllowed()) continue;
+            if (s.waitsForPark() && !mayGo(s, st)) continue;
             try { car.capability(s).write(new LinkedHashMap<>(e.getValue())); done.add(s); }
             catch (CarBackend.CarException ex) { asked.failures.put(s, "undo failed: " + ex.getMessage()); }
         }

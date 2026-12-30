@@ -205,7 +205,7 @@ public final class CheckRun {
                 case NOT_ON_CAR: t.result = mark(t, ValidationStore.State.NOT_ON_CAR, Outcome.NOT_ON_CAR, "not on the car's screen"); break;
                 case NO: t.result = readFailure(t); break;
                 default:
-                    t.points = points(t.f, t.was, t.s.offOnly);
+                    t.points = t.s.setting == Setting.LANGUAGE ? CarLanguages.toTry(t.was, t.s.car.choices(t.f.key)) : points(t.f, t.was, t.s.offOnly);
                     if (t.points.isEmpty()) { t.result = new Result(Outcome.HELD, "the app can only switch this off. Switch it on at the car, then test it again"); break; }
                     t.write = ValidationWrite.begin(loader, t.s.car, store, t.s.setting, t.f.key);
                     String held = t.write.carDecides();
@@ -228,7 +228,7 @@ public final class CheckRun {
             return;
         }
         for (Track t : unseen) {
-            Object set = owner.shows(t.row(t.was), options(t.f));
+            Object set = owner.shows(t.row(t.was), options(t));
             Map<String, String> after = numbers.apply(t.s.setting);
             found(t, "change not seen", "appRead", t.was, "carShows", set, "before", atStart.get(t), "after", after);
             String note = "a change made on the car was not seen (car shows " + said(set) + "; numbers that moved: " + moved(atStart.get(t), after) + ")";
@@ -277,7 +277,7 @@ public final class CheckRun {
                 String said = t.load.failures.get(t.s.setting);
                 Object reads = t.s.car.read().get(t.f.key);
                 Map<String, String> now = numbers.apply(t.s.setting);   // before the owner is asked: what the car held when the wait ended
-                Object shows = owner.shows(t.row(p), options(t.f));
+                Object shows = owner.shows(t.row(p), options(t));
                 found(t, "write not read back", "wrote", p, "appRead", reads, "carShows", shows, "numbers", now);
                 t.problem = "wrote " + p + ", the car still reads " + reads + " and shows " + said(shows) + (said == null ? "" : " (" + said + ")") + "; numbers " + now;
                 batch.remove(t);
@@ -292,7 +292,7 @@ public final class CheckRun {
                 if (answers.get(i) == Answer.SKIP) { t.result = new Result(Outcome.SKIPPED, ""); live.remove(t); }
                 else if (answers.get(i) != Answer.YES) {
                     Object p = t.points.get(k);
-                    Object shows = owner.shows(t.row(p), options(t.f));
+                    Object shows = owner.shows(t.row(p), options(t));
                     Map<String, String> now = numbers.apply(t.s.setting);
                     found(t, "write not shown", "wrote", p, "carShows", shows, "numbers", now);
                     t.problem = "wrote " + p + ", the car shows " + said(shows) + "; numbers " + now;
@@ -308,7 +308,7 @@ public final class CheckRun {
 
     /** Check a field the car gives no reading for: the owner says how it is, each other choice is sent and asked about, and {@link #putBack} sends the first one back. */
     private void unread(Track t) throws CarBackend.CarException {
-        List<Object> all = options(t.f);
+        List<Object> all = options(t);
         t.was = owner.shows(t.row(null), all);
         if (t.was == null) { t.result = new Result(Outcome.HELD, "the car gives no reading, and what it shows was not told"); return; }
         t.told = true;
@@ -414,13 +414,13 @@ public final class CheckRun {
      * numbers for each: that is usually the whole right table. The car is the owner's to change here; the app writes nothing.
      */
     private Result readFailure(Track t) {
-        Object shows = owner.shows(t.row(t.was), options(t.f));
+        Object shows = owner.shows(t.row(t.was), options(t));
         Map<String, String> first = numbers.apply(t.s.setting);
         found(t, "read", "appRead", t.was, "carShows", shows, "numbers", first);
         List<String> table = new ArrayList<>();
         if (shows != null) table.add(shows + " = " + first);
         Object last = shows;
-        for (Object value : options(t.f)) {
+        for (Object value : options(t)) {
             if (shows != null && same(value, shows)) continue;
             if (!owner.setOnCar(t.row(value), value)) break;
             clock.sleep(POLL_MS);
@@ -536,6 +536,15 @@ public final class CheckRun {
     }
 
     // ---- shared -----------------------------------------------------------------------------------------
+
+    /** What to pick from for this one. Of the languages only the one it was and the one tried: forty buttons do not fit, and anything else is "none of these". */
+    private static List<Object> options(Track t) {
+        if (t.s.setting != Setting.LANGUAGE) return options(t.f);
+        List<Object> out = new ArrayList<>();
+        out.add(t.was);
+        out.addAll(CarLanguages.toTry(t.was, t.s.car.choices(t.f.key)));
+        return out;
+    }
 
     /** What the car's screen can show for a field: every choice, both positions of a switch, the ends of a range. */
     static List<Object> options(Setting.Field f) {

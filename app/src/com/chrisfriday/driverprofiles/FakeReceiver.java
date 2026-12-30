@@ -76,6 +76,14 @@ public class FakeReceiver extends BroadcastReceiver {
             setResultData("guest");
             return;
         }
+        if (Cars.debug(c) && "makeroom".equals(i.getStringExtra("event"))) {   // debug: Settings > Parking (either backend), --es value off | <back>:<down>
+            final String v = String.valueOf(i.getStringExtra("value"));
+            final com.chrisfriday.driverprofiles.profiles.AppSettings s = Cars.settings(c);
+            s.setMakeRoom(!v.equals("off"));
+            if (v.contains(":")) { s.setMakeRoomBack(Integer.parseInt(v.split(":")[0])); s.setMakeRoomDown(Integer.parseInt(v.split(":")[1])); }
+            setResultData("make room " + s.makeRoom() + " " + s.makeRoomBack() + " " + s.makeRoomDown());
+            return;
+        }
         if ("clearguard".equals(i.getStringExtra("event"))) {   // debug (either backend): the next screen wake or switch-on is checked afresh, as if nobody had been loaded recently
             Cars.startup(c).clearGuard();
             setResultData("start-up guard cleared");
@@ -190,6 +198,12 @@ public class FakeReceiver extends BroadcastReceiver {
             setResultData("vehicleforget");
             return;
         }
+        if (Cars.debug(c) && "undo".equals(i.getStringExtra("event"))) {   // as if the driver tapped Undo on the "Loaded" bubble (with either backend)
+            com.chrisfriday.driverprofiles.profiles.ProfileLoader.Result last = Cars.lastResult(c);
+            boolean did = last != null && Cars.undoLoad(c, last);
+            setResultData(did ? "undone" : "nothing to undo");
+            return;
+        }
         FakeCarBackend car = Cars.fake(c);
         if (car == null) return;
         String result;
@@ -197,12 +211,6 @@ public class FakeReceiver extends BroadcastReceiver {
         if ("wake".equals(i.getStringExtra("event"))) {   // the screen woke (what the service reports on SCREEN_ON)
             Cars.startup(c).onScreenWake();
             setResultData("wake");
-            return;
-        }
-        if ("undo".equals(i.getStringExtra("event"))) {   // as if the driver tapped Undo on the "Loaded" bubble
-            com.chrisfriday.driverprofiles.profiles.ProfileLoader.Result last = Cars.lastResult(c);
-            boolean did = last != null && Cars.undoLoad(c, last);
-            setResultData(did ? "undone" : "nothing to undo");
             return;
         }
         Map<String, String> args = new HashMap<>();

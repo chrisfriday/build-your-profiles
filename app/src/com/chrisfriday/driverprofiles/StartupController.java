@@ -71,13 +71,14 @@ final class StartupController implements CarBackend.CarListener {
     // ---- car events ---------------------------------------------------------------------------------
 
     @Override public void onPower(CarState.Power p) {
-        if (p == CarState.Power.OFF) sequence.onPowerOff();
+        if (p == CarState.Power.OFF) { Cars.makeRoom(app).onPowerOff(); sequence.onPowerOff(); }
         else if (p == CarState.Power.ON) sequence.onPowerOn();   // fallback when no unlock was seen
     }
 
     @Override public void onGear(CarState.Gear g, int kph) {
         Cars.changeDetector.gear(g, android.os.SystemClock.elapsedRealtime());
         logMirrors(g);
+        Cars.makeRoom(app).gear(g, kph);
         if (CarState.parked(g, kph)) h.postDelayed(this::checkChanges, PARK_CHECK_DELAY_MS);
     }
 
@@ -136,6 +137,7 @@ final class StartupController implements CarBackend.CarListener {
         boolean pendingMove = !Cars.loader(app).queued().isEmpty();
         boolean unanswered = Cars.changeDetector.waiting() != null;
         java.util.Map<com.chrisfriday.driverprofiles.profiles.Setting, java.util.Map<String, Object>> now = com.chrisfriday.driverprofiles.profiles.ChangeDetector.readings(a, car);
+        Cars.makeRoom(app).hide(a, now);
         com.chrisfriday.driverprofiles.profiles.ChangeDetector.leaveUnfinished(a, now, Cars.loader(app).leftShort(a.id));
         long wait = Cars.changeDetector.holdTiltedMirrors(now, android.os.SystemClock.elapsedRealtime());
         if (wait > 0 && car.state().isParked()) h.postDelayed(mirrorCheck, wait);   // look again once the mirrors are back up

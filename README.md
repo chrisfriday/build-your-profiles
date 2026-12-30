@@ -82,8 +82,9 @@ You need a computer on the same Wi-Fi as the car for a couple of minutes. A USB 
        adb shell appops set com.chrisfriday.driverprofiles SYSTEM_ALERT_WINDOW allow
        adb shell appops set com.chrisfriday.driverprofiles WRITE_SETTINGS allow
        adb shell pm grant com.chrisfriday.driverprofiles android.permission.WRITE_SECURE_SETTINGS
+       adb shell pm grant com.chrisfriday.driverprofiles android.permission.CHANGE_CONFIGURATION
 
-   Tick Always allow when the car asks. The `allow_listener` line lets the app restart itself after the car shuts it down. `SYSTEM_ALERT_WINDOW` lets the floating start-up picker show over other apps. `WRITE_SETTINGS` and `WRITE_SECURE_SETTINGS` let a profile set the screen brightness, display mode and screensaver. `app/install.sh <car-ip>` does all of this, plus the watchdog and photos.
+   Tick Always allow when the car asks. The `allow_listener` line lets the app restart itself after the car shuts it down. `SYSTEM_ALERT_WINDOW` lets the floating start-up picker show over other apps. `WRITE_SETTINGS` and `WRITE_SECURE_SETTINGS` let a profile set the screen brightness, display mode and screensaver. `CHANGE_CONFIGURATION` lets it set the car's language. `app/install.sh <car-ip>` does all of this, plus the watchdog and photos.
 4. Open Driver Profiles. If the Background helper row says it's off, tap Start and then Allow. (Adaptive brightness and the voice alert broadcast are offered only once this has been done.)
 
 

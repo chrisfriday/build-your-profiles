@@ -69,5 +69,7 @@ public final class GatedCapability implements CarBackend.Capability {
         return out;
     }
 
+    @Override public java.util.List<String> choices(String field) { return inner.choices(field); }
+
     @Override public Set<String> notCompared(Map<String, Object> written) { return inner.notCompared(written); }
 }

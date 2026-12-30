@@ -58,7 +58,8 @@ The rules live in plain Java modules under `app/src/com/chrisfriday/driverprofil
 - **Seat and mirrors only move when** the gear is P, the speed is 0 and the driver's door is shut. The move stops at once if the gear leaves P, the door opens or the car stops answering. A car that has once answered for the driver's door and then gives no answer is treated as having the door open. (A car that has never answered for it keeps moving, since the reading may not exist there.) The car gives an ordinary app **no signal that a manual seat or mirror switch is in use**, so the app cannot give way to it.
 - **Safety systems** (AEB, cross traffic brake, lane keeping, child detection, blind spot detection, door open warning, the collision and cross traffic warnings, spoken alerts) are never touched unless the driver adds them, and each asks for confirmation.
 - **The picker never covers the reverse camera.** It steps aside while the car is in Reverse and comes back after.
-- **A load while moving** applies everything except the seat and mirrors, and holds those for the next stop in Park. The wait is cleared by another load, by Guest, by switching the car off, or after 10 minutes.
+- **A load while moving** applies everything except the seat, the mirrors and the car language, and holds those for the next stop in Park. The wait is cleared by another load, by Guest, by switching the car off, or after 10 minutes.
+- **The car language changes only in Park**, because every open screen is drawn again, the camera's and the map's among them. Park is enough: an open door does not hold it up.
 - **Every write is read back.** A mismatch is shown, not ignored.
 - **A special car mode** (camping, nap, baby, car wash) is never fought: no automatic load, no save prompt. The picker still asks at switch-on.
 - When a loaded profile turns off a safety system, the "Loaded" bubble names it.
@@ -83,7 +84,7 @@ The car has no camera an app can use. The app starts a small temporary web serve
 
 ### 7.1 Loading
 
-- All ticked settings are applied: non-movement settings first, then the seat and mirrors under the rules in 4.4.
+- All ticked settings are applied: non-movement settings first, then the car language, then the seat and mirrors, under the rules in 4.4. A language the car is already in is not sent and does not wait for Park.
 - The car's current values are saved first, so **Undo** (10 seconds, on the "Loaded" bubble) can put them back.
 - The "Loaded [name]" bubble lists anything the load did not do as asked.
 - Automatic HUD brightness is one choice for the whole app: Guest, or a profile without it, switches it off.
@@ -100,6 +101,17 @@ Seat heating / ventilation can be applied as **Fixed settings** or **Automatic b
 ### 7.4 Special modes
 
 BYD's Scene Mode app publishes the mode as the Android global setting `byd.scene.mode.state` (1 none, 2 baby, 3 nap, 5 camping, 8 car wash, 10 screen wipe, and absent means none). That has not been tried on a car. The Sealion 7 backend does not read it yet and reports no mode.
+
+### 7.5 Move the seat back when you park
+
+One choice for the car in Settings > Parking, off until the owner switches it on, and not part of any profile. Each time the car is put into Park, the driver's seat goes back and then down, whoever is loaded and also when nobody is.
+
+- Two sliders say where it ends up: 100% is all the way, 0 leaves that part alone. They are places, not distances, so parking twice moves the seat no further. A seat already further back or lower stays there. The backrest does not move.
+- The rules in 4.4 hold. The driver's door opening or the car leaving Park stops it part-way, and nothing is said about that. Switching the car off does not stop it: the app asks the seat to stop, and on a Sealion 7 the seat carries on. The driver's door opening still stops it then.
+- The car must have been out of Park since the app started. A Load at work keeps the seat. A seat still waiting for Park from a load made on the move is dropped.
+- The car's own Automatic Driver Seat moves the same seat, so it is kept off while this is on. It is switched off with the choice, and again at Park if someone has switched it on in the car's menu. A load leaves it off even if the profile has it on. The profile keeps its own value, and the difference is not offered for saving. If the car will not switch it off, the seat does not move. Switching the choice off does not switch Automatic Driver Seat back on: the next load of a profile that has it on does.
+- Nothing brings the seat back by itself. Loading a profile with a saved seat position does.
+- What it did is not offered for saving (7.2). A seat the driver changed on the way is still offered, as it stood on arriving.
 
 ## 8. Choosing who is driving
 
@@ -163,6 +175,7 @@ Every setting is a tick box per profile. The table lists the settings the Sealio
 | Windows from the key and door switch | Checked on a car |
 | Adaptive front light | Not checked on a car |
 | Blind spot detection | Not checked on a car |
+| Car language | Checked on a car |
 | Door open warning | Not checked on a car |
 | Driving mode | Checked on a car, which does not report its mode |
 | Front cross traffic alert | Not checked on a car |
@@ -180,6 +193,7 @@ Notes on the ones with more to them:
 - **9.12 Phone and CarPlay.** The car's connection manager (`ts-dcm-service`) takes `setFavoritePhone` and `connectBtProfile`, but those alone do not move CarPlay. `connectCarPlay` does, with a normal permission. A connected phone is asked for at once. A phone that is not connected gets 10 seconds to come by itself, then is asked for anyway, once, as the car's own Connected Devices page does: while another phone has CarPlay it never connects by itself. Two of the car's calls are never used: `connectBtDevice` connects nothing, and `disconnectOtherBtDevices` disconnects the phone it should keep. Asking for a phone that is not there drops the one that is, so if CarPlay has not arrived after 60 seconds it is given back to the phone that had it. Checked on a car in both directions between two phones. Only CarPlay has been tested. Android Auto has not.
 - **9.13 Seat and mirrors.** Moved by holding the car's own jog while reading the position and releasing at the target, because the percent setters overshoot and cannot be stopped. Lumbar, headrest, leg support and sit point are not restored.
 - **Instrument page.** Mileage is written as ODO 1, Trip A 4, Trip B 5 but read back as 1, 2 and 3. The navigation display is the Android setting `moet_extension_navi_display_mode` (1 off, 2 simple, 3 small, 4 full).
+- **Car language.** The two things the car's own Language page does: the car is told the language's number (`setting.setInternationalLanguage`, 1 to 40), and Android's language is changed. That needs `CHANGE_CONFIGURATION`, granted over adb. The keyboard follows too. The languages offered are the ones in the car's own list (the system setting `LANGUAGE_SUPPORT_ARR`). Check settings tries one other language and goes back.
 - **Spoken alerts.** BYD hides the other rows while the master switch is off, so Check settings tests the master alone and last.
 
 Left out on purpose: one-pedal driving and the steering column position (not on this car), the equaliser (needs a signature permission), tailgate height (the car's setting, not a driver's), and the home screen card (the card add-on's package name is already a system app on the car).

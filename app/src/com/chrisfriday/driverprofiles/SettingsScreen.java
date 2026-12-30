@@ -4,15 +4,18 @@ import android.app.Activity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.chrisfriday.driverprofiles.profiles.AppSettings;
+import com.chrisfriday.driverprofiles.profiles.AutoSeatAdvice;
 import com.chrisfriday.driverprofiles.profiles.CardSwitch;
 import com.chrisfriday.driverprofiles.profiles.Lang;
 import com.chrisfriday.driverprofiles.profiles.Navigation;
+import com.chrisfriday.driverprofiles.profiles.Setting;
 
 /**
- * The Settings screen: language, the home screen card, and the System card (the helper, notification access, the car report, the car probe,
+ * The Settings screen: language, moving the seat back in Park, and the System card (the helper, notification access, the car report, the car probe,
  * the check panel and About). One instance for the life of the window, so a redraw keeps its place; the report and the probe themselves stay with the window.
  */
 final class SettingsScreen {
@@ -65,12 +68,16 @@ final class SettingsScreen {
                     String[] names = new String[codes.size() + 1];
                     names[0] = Lang.t("settings.language.system");
                     for (int i = 0; i < codes.size(); i++) names[i + 1] = LangLoader.nameOf(a, codes.get(i));
-                    host.show(host.dialog().setTitle(Lang.t("settings.language.row")).setItems(names, (dlg, w) -> {
+                    PickList.show(host, a, Lang.t("settings.language.row"), names, curCode.isEmpty() ? 0 : codes.indexOf(curCode) + 1, w -> {
                         LangLoader.choose(a, w == 0 ? "" : codes.get(w - 1));
                         show();
-                    }));
+                    });
                 }), null));
         body.addView(c6);
+        if (host.car().capability(Setting.SEAT_POSITION).isSupported()) {
+            body.addView(Panels.section(a, Lang.t("room.title")));
+            body.addView(makeRoomCard());
+        }
         body.addView(Panels.section(a, Lang.t("sys.title")));
         body.addView(systemCard());
         if (host.compact()) {   // a narrow window: the explanation on top, the settings under it, in one scroller
@@ -95,6 +102,62 @@ final class SettingsScreen {
         host.screen(page, Navigation.Screen.of(Navigation.SETTINGS, Navigation.Depth.DEEPER, this::show, this::show, host::showPicker));
         host.keepScroll(scroll, keepY);
     }
+
+    // ---- Settings > Parking: the seat goes back and down in Park (MakeRoom) --------------------------------------
+
+    private View makeRoomCard() {
+        final AppSettings s = Cars.settings(a);
+        LinearLayout card = Panels.card(a);
+        final LinearLayout more = Panels.well(a);
+        final Toggle t = Panels.toggle(a, Lang.t("room.row"), s.makeRoom(), on -> {
+            s.setMakeRoom(on);
+            Motion.unfold(more, on);
+            if (on && AutoSeatAdvice.isOn(host.car())) host.toast(Lang.t(AutoSeatAdvice.turnOff(host.car()) ? "panel.autoseat.done" : "room.try.AUTO_SEAT"));   // both would move the seat
+        });
+        card.addView(Panels.row(a, Lang.t("room.row"), Lang.t("room.hint"), t, v -> t.flip()));
+        more.addView(percentSlider(Lang.t("room.back"), s.makeRoomBack(), s::setMakeRoomBack));
+        more.addView(percentSlider(Lang.t("room.down"), s.makeRoomDown(), s::setMakeRoomDown));
+        TextView note = host.text(Lang.t("room.note"), 15, Colors.SUB, false);
+        note.setLineSpacing(host.dp(3), 1f);
+        note.setPadding(0, host.dp(6), 0, host.dp(12));
+        more.addView(note);
+        more.addView(Controls.small(a, ButtonSpec.Role.SECONDARY, Lang.t("room.try"), v -> host.toast(Lang.t("room.try." + Cars.makeRoom(a).now().name()))),
+                new LinearLayout.LayoutParams(-2, -2));
+        Motion.folded(more, s.makeRoom());
+        card.addView(more);
+        return card;
+    }
+
+    /** A slider in steps of 5 percent, saved when the finger lifts, or at once when moved without one. */
+    private View percentSlider(String label, int now, final java.util.function.IntConsumer save) {
+        LinearLayout box = Panels.vertical(a);
+        LinearLayout top = new LinearLayout(a);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.addView(host.text(label, 17, Colors.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        final TextView val = host.text(percentWords(now), 19, Colors.ACCENT_TEXT, true);
+        top.addView(val);
+        box.addView(top);
+        SeekBar sb = new SeekBar(a);
+        sb.setContentDescription(label);
+        Ui.styleSeek(a, sb);
+        sb.setMax(20);
+        sb.setProgress(now / 5);
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            private boolean held;
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
+                if (!user) return;
+                val.setText(percentWords(progress * 5));
+                if (!held) save.accept(progress * 5);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { held = true; }
+            @Override public void onStopTrackingTouch(SeekBar bar) { held = false; save.accept(bar.getProgress() * 5); }
+        });
+        box.addView(sb, new LinearLayout.LayoutParams(-1, host.dp(48)));
+        box.setPadding(0, host.dp(6), 0, host.dp(4));
+        return box;
+    }
+
+    private static String percentWords(int percent) { return percent == 0 ? Lang.t("room.none") : Lang.t("room.percent", percent); }
 
     // ---- Settings > System: the helper, notification access, the car report and About ---------------------------
 

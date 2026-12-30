@@ -65,7 +65,7 @@ public final class CheckList {
         page("Vehicle > Cabin Perception", "adas.dms", "adas.fatigue", "adas.distraction", "adas.cpd");
         page("Energy > Energy Management", "cabin.rangedisplay", "drive.regen");
         page("System > Display", "cabin.adaptivebrightness", "cabin.displaymode", "cabin.screensaver", "cabin.screenbrightness");
-        page("System > System", "cabin.timeformat");
+        page("System > System", "cabin.timeformat", "cabin.language");
 
         open("ADAS > Driving Assist", 2, 0);
         open("ADAS > Safety Assist", 2, 1);

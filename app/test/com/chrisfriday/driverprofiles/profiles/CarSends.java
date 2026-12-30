@@ -44,6 +44,7 @@ public final class CarSends {
             }
             if (MovementWire.recallSetter(s) != null) add(out, MovementWire.recallService(s), MovementWire.recallSetter(s), "I", "IV");
         }
+        add(out, "setting", "setInternationalLanguage", "I", "I");   // made by SystemLanguage, beside the Android change
         // made by AdasClient itself
         for (String[] sub : new String[][]{{"cabin", "subscribeCabinCallback"}, {"body", "subscribeCarBodyCallback"}, {"hvac", "subscribeHvacCallback"},
                 {"setting", "subscribeSettingCallback"}, {"assist", "subscribeCarAssistCallback"}, {"assist", "unsubscribeCarAssistCallback"}}) add(out, sub[0], sub[1], "L", "Z");

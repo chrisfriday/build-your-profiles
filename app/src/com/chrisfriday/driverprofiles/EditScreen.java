@@ -56,8 +56,8 @@ final class EditScreen {
                         .setPositiveButton(yes, (d, w) -> onYes.run())
                         .setNegativeButton(no, (d, w) -> onNo.run()));
             }
-            @Override public void choose(String title, String[] options, java.util.function.IntConsumer picked) {
-                host.show(host.dialog().setTitle(title).setItems(options, (d, w) -> picked.accept(w)));
+            @Override public void choose(String title, String[] options, int chosen, java.util.function.IntConsumer picked) {
+                PickList.show(host, a, title, options, chosen, picked);
             }
         });
     }

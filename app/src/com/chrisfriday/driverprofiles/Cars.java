@@ -119,7 +119,8 @@ final class Cars {
     static synchronized ProfileLoader loader(final Context c) {
         if (loader == null) {
             loader = new ProfileLoader(car(c));
-            if (car(c) instanceof BydCarBackend) ((BydCarBackend) car(c)).late = loader;
+            com.chrisfriday.driverprofiles.profiles.MakeRoom room = makeRoom(c);   // before the first load: it says what a load leaves alone
+            if (car(c) instanceof BydCarBackend) ((BydCarBackend) car(c)).late = room;   // it passes on what is not its own
             final Context app = c.getApplicationContext();
             final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
             loader.onLateProblem(r -> main.post(() -> showLate(app, r)));
@@ -132,6 +133,18 @@ final class Cars {
             });
         }
         return loader;
+    }
+
+    private static com.chrisfriday.driverprofiles.profiles.MakeRoom makeRoom;
+
+    /** Moves the seat back when the car is parked, if the owner chose that. */
+    static synchronized com.chrisfriday.driverprofiles.profiles.MakeRoom makeRoom(Context c) {
+        if (makeRoom == null) {
+            final Context app = c.getApplicationContext();
+            makeRoom = new com.chrisfriday.driverprofiles.profiles.MakeRoom(car(c), settings(c), loader(c), CheckPanel::isOpen,
+                    line -> { Log.w(TAG, line); StartupLog.write(app, line); });
+        }
+        return makeRoom;
     }
 
     /** A problem came in after a Load was shown: its bubble again (placed by {@link Bubbles}), and the Drivers screen keeps saying it. */

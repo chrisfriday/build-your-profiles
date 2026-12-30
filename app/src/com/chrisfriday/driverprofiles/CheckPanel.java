@@ -199,7 +199,7 @@ final class CheckPanel implements CheckRun.Owner {
             if (at.size() > 1) more.append(name(i)).append('\n');
         }
         boolean safety = false, moves = first.moves(), parked = false;
-        for (CheckList.Item i : at) { safety |= i.setting.isSafety(); parked |= i.setting == Setting.DRIVE_MODE; }
+        for (CheckList.Item i : at) { safety |= i.setting.isSafety(); parked |= i.setting == Setting.DRIVE_MODE || i.setting == Setting.LANGUAGE; }
         for (CheckList.Item i : at) {
             ValidationStore.Entry mark = Cars.validation(c).get(i.setting, i.field);
             if (mark != null && mark.state != ValidationStore.State.FAILED && Cars.validation(c).stale(mark)) { more.append(Lang.t("check.updated")).append('\n'); break; }
@@ -279,6 +279,7 @@ final class CheckPanel implements CheckRun.Owner {
     private Map<String, String> carNumbers(Setting s) {
         Map<String, String> out = numbers.isReady() ? CarReads.numbers(numbers, s) : new LinkedHashMap<String, String>();
         if (s == Setting.TIME_FORMAT) out.put("system.time_12_24", String.valueOf(android.provider.Settings.System.getString(c.getContentResolver(), "time_12_24")));
+        if (s == Setting.LANGUAGE) out.put("system.locale", String.valueOf(SystemLanguage.locale()));
         return out;
     }
 

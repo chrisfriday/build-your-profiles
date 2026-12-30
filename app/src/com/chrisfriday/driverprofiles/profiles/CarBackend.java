@@ -29,6 +29,8 @@ public interface CarBackend {
          * and they are neither written nor compared: e.g. a car whose mirrors fold by themselves but don't tilt in reverse.
          */
         default java.util.Set<String> fields() { return null; }
+        /** The options of a choice this car offers, or null for all of them. */
+        default java.util.List<String> choices(String field) { return null; }
         /**
          * Parts of a value just written that the car now decides for itself, so reading them back proves nothing:
          * the fan and air distribution while the climate is on Auto, the passenger temperature while the two sides are

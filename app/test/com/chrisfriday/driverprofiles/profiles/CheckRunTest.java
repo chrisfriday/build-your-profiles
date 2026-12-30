@@ -15,7 +15,7 @@ public class CheckRunTest {
     static Map<String, Object> m(Object... kv) { return LoaderPartsTest.m(kv); }
 
     /** The owner and the clock: answers as told, and changes the pretend car's own switch when asked to. */
-    static final class Owner implements CheckRun.Owner, CheckRun.Clock {
+    static class Owner implements CheckRun.Owner, CheckRun.Clock {
         final CarBackend.Capability car;
         final String field;
         final List<String> log = new ArrayList<>();

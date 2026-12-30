@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.chrisfriday.driverprofiles"
-    android:versionCode="30"
-    android:versionName="1.0.6">
+    android:versionCode="31"
+    android:versionName="1.0.7">
 
     <!-- targetSdk 28: no Android 11 package-visibility filtering when binding BYD's service. -->
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="28" />
@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- Granted by adb (install.sh and the on-car helper, pm grant), never by a prompt: the display mode and screensaver settings -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- the language in a profile; granted over adb, like the one above -->
+    <uses-permission android:name="android.permission.CHANGE_CONFIGURATION" />
     <!-- which phone is connected, for driver detection -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <!-- the car probe asks the car's CarPlay service which phone it is on (spec 9.12). Defined by BYD's CarPlay app at protectionLevel normal; it also
@@ -50,7 +52,7 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|locale|layoutDirection"
             android:label="Driver Profiles" android:icon="@mipmap/ic_launcher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -62,11 +64,11 @@
         <!-- "Loaded [name] / Undo" (out of Park, or where the app may not draw over others; see Bubbles) and the seat/mirror prompt: small windows over whatever is showing -->
         <activity android:name=".LoadedBubbleActivity" android:exported="false"
             android:theme="@style/FloatTheme" android:excludeFromRecents="true" android:taskAffinity=""
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|locale|layoutDirection"
             android:launchMode="singleTask" />
         <activity android:name=".ChangesPromptActivity" android:exported="false"
             android:theme="@style/FloatTheme" android:excludeFromRecents="true" android:taskAffinity=""
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|locale|layoutDirection"
             android:launchMode="singleTask" />
 
         <!-- a driver tapped on the home screen card (only PendingIntents this app made can reach it) -->

@@ -179,6 +179,9 @@
   "cabin.timeformat": {
    "status": "proven"
   },
+  "cabin.language": {
+   "status": "proven"
+  },
   "cabin.displaymode": {
    "status": "proven"
   },
@@ -513,6 +516,7 @@
   "cabin.hud|safeDriving",
   "cabin.instrument|mileage",
   "cabin.instrument|navDisplay",
+  "cabin.language|language",
   "cabin.rangedisplay|mode",
   "cabin.screenbrightness|level",
   "cabin.screensaver|style",

@@ -130,6 +130,8 @@ public enum Setting {
     ADAPTIVE_BRIGHTNESS("cabin.adaptivebrightness", Group.CABIN, false, 0, sw("on", true)),
     // System > System, Time Format: the Android system setting time_12_24
     TIME_FORMAT("cabin.timeformat", Group.CABIN, false, 0, choice("format", "24h", "24h", "12h")),
+    // System > System, Language: the whole car's, so every open screen is drawn again. Changed only in Park (waitsForPark), and only the languages the car lists are offered.
+    LANGUAGE("cabin.language", Group.CABIN, false, 0, choice("language", "en_US", CarLanguages.codes())),
     // Range Display Mode (Energy > Energy Management): how the instrument range is worked out, Standard or Dynamic
     RANGE_DISPLAY("cabin.rangedisplay", Group.CABIN, false, 0, choice("mode", "standard", "standard", "dynamic")),
     // 9b.6 A/C extras, as the Vehicle > A/C page has them: Auto mode ECO / Comfort, how long a remote A/C start runs (steps of 5 from 10 min), and three switches
@@ -266,6 +268,9 @@ public enum Setting {
         boolean named = this == ADAS_AEB || this == ADAS_FCTB || this == ADAS_RCTB || this == ADAS_ELKA;
         return named && Boolean.FALSE.equals(cfg.get("on"));
     }
+
+    /** Not applied until the car is in Park: what moves, and the language, which has every screen drawn again (the camera's and the map's too). */
+    public boolean waitsForPark() { return movement || this == LANGUAGE; }
 
     /** How far a read-back may be from what was written and still count as a match. */
     public int tolerance() {

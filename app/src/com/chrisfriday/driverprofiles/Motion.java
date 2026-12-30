@@ -102,14 +102,17 @@ final class Motion {
     }
 
     /** Items arriving one after another, each rising and fading in a beat after the one before (overlap, so the group reads as one gesture). */
-    static void stagger(List<View> items, long firstDelayMs) {
+    static void stagger(List<View> items, long firstDelayMs) { stagger(items, firstDelayMs, 55L); }
+
+    /** @param beatMs how long each waits after the one before it */
+    static void stagger(List<View> items, long firstDelayMs, long beatMs) {
         for (int i = 0; i < items.size(); i++) {
             View v = items.get(i);
             float rise = v.getResources().getDisplayMetrics().density * 16;
             v.animate().cancel();
             v.setAlpha(0f);
             v.setTranslationY(rise);
-            v.animate().alpha(1f).translationY(0).setStartDelay(firstDelayMs + 55L * i).setDuration(MOVE_MS).setInterpolator(MOVE);
+            v.animate().alpha(1f).translationY(0).setStartDelay(firstDelayMs + beatMs * i).setDuration(MOVE_MS).setInterpolator(MOVE);
         }
     }
 

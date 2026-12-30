@@ -75,6 +75,7 @@ public class SettingSchemaTest {
         g.put(Setting.SCREENSAVER, m("style", "off"));
         g.put(Setting.ADAPTIVE_BRIGHTNESS, m("on", Boolean.TRUE));
         g.put(Setting.TIME_FORMAT, m("format", "24h"));
+        g.put(Setting.LANGUAGE, m("language", "en_US"));
         g.put(Setting.RANGE_DISPLAY, m("mode", "standard"));
         g.put(Setting.AC_EXTRAS, m("autoMode", "eco", "remoteMinutes", 1, "purification", Boolean.FALSE, "parkingRecirculation", Boolean.FALSE, "callFanReduction", Boolean.FALSE));
         g.put(Setting.SUNSHADE, m("position", 0));

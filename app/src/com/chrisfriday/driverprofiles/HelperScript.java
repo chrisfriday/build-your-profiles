@@ -30,7 +30,7 @@ final class HelperScript {
      * The two one-off grants only the shell uid can give (install.sh sends the same lines):
      * notification access for ReviveListener (the system then revives the app after BYD's
      * force-stop and after a head-unit reboot) and "display over other apps" for the
-     * start-up picker, plus "modify system settings" so a profile can hold the screen brightness (spec 9.21), and WRITE_SECURE_SETTINGS so it can hold display mode and screensaver (BYD keeps those in Global settings).
+     * start-up picker, plus "modify system settings" so a profile can hold the screen brightness (spec 9.21), and WRITE_SECURE_SETTINGS so it can hold display mode and screensaver (BYD keeps those in Global settings), and CHANGE_CONFIGURATION so it can hold the language.
      * Idempotent; prints DRIVERPROFILES_GRANTS <listener-ok> <overlay-ok> <settings-ok>.
      */
     static String grants(String pkg) {
@@ -39,6 +39,7 @@ final class HelperScript {
                 + "appops set " + CarShell.quote(pkg) + " SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; O=$?; "
                 + "appops set " + CarShell.quote(pkg) + " WRITE_SETTINGS allow >/dev/null 2>&1; W=$?; "
                 + "pm grant " + CarShell.quote(pkg) + " android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; "
+                + "pm grant " + CarShell.quote(pkg) + " android.permission.CHANGE_CONFIGURATION >/dev/null 2>&1; "
                 + "echo DRIVERPROFILES_GRANTS $L $O $W";
     }
 

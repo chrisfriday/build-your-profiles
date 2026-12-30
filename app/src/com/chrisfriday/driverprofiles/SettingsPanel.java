@@ -49,8 +49,8 @@ final class SettingsPanel {
         void confirm(String title, String message, String yes, Runnable onYes);
         /** Offer a choice of two: {@code onYes} on the first button, {@code onNo} on the second (and nothing on a tap outside). */
         void ask(String title, String message, String yes, String no, Runnable onYes, Runnable onNo);
-        /** Let the person pick one of several options. */
-        void choose(String title, String[] options, IntConsumer picked);
+        /** Let the person pick one of several options. {@code chosen} is the one in use, or -1. */
+        void choose(String title, String[] options, int chosen, IntConsumer picked);
     }
 
     /** One curve and one length for everything that moves when a setting is ticked, folded or reshaped, so it reads as a single motion. */
@@ -655,7 +655,7 @@ final class SettingsPanel {
                 return box;
             }
             case CHOICE: {
-                final String[] choices = f.choices;
+                final String[] choices = offered(s, f, v);
                 int sel = 0;
                 int total = 0;
                 for (int i = 0; i < choices.length; i++) { if (choices[i].equals(String.valueOf(v))) sel = i; total += choices[i].length(); }
@@ -666,11 +666,20 @@ final class SettingsPanel {
                     }));
                 }
                 return Panels.field(c, Describe.words(host.car(), s, k), Controls.small(c, ButtonSpec.Role.SECONDARY, Lang.value(String.valueOf(v)) + "  ▾", x ->
-                        host.choose(Describe.words(host.car(), s, k), worded(choices), w -> { saveValue(e, k, choices[w]); reflow(e); })));
+                        host.choose(Describe.words(host.car(), s, k), worded(choices), java.util.Arrays.asList(choices).indexOf(String.valueOf(v)), w -> { saveValue(e, k, choices[w]); reflow(e); })));
             }
             default:
                 return null;
         }
+    }
+
+    /** The options this car has, with the saved one even if it is not among them (a profile from another car). */
+    private String[] offered(Setting s, Setting.Field f, Object saved) {
+        List<String> has = s == null ? null : host.car().capability(s).choices(f.key);
+        if (has == null) return f.choices;
+        List<String> out = new ArrayList<>();
+        for (String o : f.choices) if (has.contains(o) || o.equals(saved)) out.add(o);
+        return out.toArray(new String[0]);
     }
 
     /** A yes/no value shown as two named choices, like the Off / Alert / Assist control, so the options are always visible. */
@@ -770,14 +779,15 @@ final class SettingsPanel {
         box.addView(choiceField(label, e, onKey, Lang.t("common.on"), Lang.t("common.off"), true));
         if (Boolean.TRUE.equals(e.config.get(onKey))) {
             final String[] styles = Setting.AMBIENT.field(styleKey).choices;
-            int total = 0, sel = 0;
-            for (int i = 0; i < styles.length; i++) { total += styles[i].length(); if (styles[i].equals(String.valueOf(e.config.get(styleKey)))) sel = i; }
+            int total = 0;
+            for (int i = 0; i < styles.length; i++) total += styles[i].length();
+            final int sel = Math.max(0, java.util.Arrays.asList(styles).indexOf(String.valueOf(e.config.get(styleKey))));
             if (styles.length <= 3 && total <= 46) {   // few and short enough for one row: shown, not hidden behind a tap
                 box.addView(Panels.field(c, Lang.t("panel.style"), Ui.segmented(c, worded(styles), sel, i -> changed(e, styleKey, styles[i]))));
                 return box;
             }
             box.addView(Panels.field(c, Lang.t("panel.style"), Controls.small(c, ButtonSpec.Role.SECONDARY, Lang.value(String.valueOf(e.config.get(styleKey))) + "  ▾", x ->
-                    host.choose(Lang.t("panel.style.title", label), worded(styles), w -> { saveValue(e, styleKey, styles[w]); reflow(e); }))));
+                    host.choose(Lang.t("panel.style.title", label), worded(styles), sel, w -> { saveValue(e, styleKey, styles[w]); reflow(e); }))));
         }
         return box;
     }

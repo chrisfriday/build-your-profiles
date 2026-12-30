@@ -123,6 +123,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             else if (s == Setting.AMBIENT) c = new AmbientCapability();
             else if (s == Setting.SCREEN_BRIGHTNESS) c = new ScreenBrightness();
             else if (s == Setting.TIME_FORMAT) c = new TimeFormat();
+            else if (s == Setting.LANGUAGE) c = new SystemLanguage(app, this::client);
             else if (s == Setting.DISPLAY_MODE) c = new SecureIntSetting(s, "mode", true, "ui_night_mode");
             else if (s == Setting.ADAPTIVE_BRIGHTNESS) c = new AdaptiveBrightness();
             else if (s == Setting.KEY_SOUND) c = new KeySound();

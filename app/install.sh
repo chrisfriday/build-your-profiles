@@ -43,6 +43,7 @@ echo "Installing the $BUILD"
 # Screen brightness as a profile setting = "modify system settings" (spec 9.21).
 "${A[@]}" shell appops set com.chrisfriday.driverprofiles WRITE_SETTINGS allow
 "${A[@]}" shell pm grant com.chrisfriday.driverprofiles android.permission.WRITE_SECURE_SETTINGS || echo "WARN could not grant WRITE_SECURE_SETTINGS: display mode and screensaver will not be offered"
+"${A[@]}" shell pm grant com.chrisfriday.driverprofiles android.permission.CHANGE_CONFIGURATION || echo "WARN could not grant CHANGE_CONFIGURATION: language will not be offered"
 
 # Watchdog first (survives BYD's force-stop of third-party apps at ACC off), so the app screen
 # opened below already sees a heartbeat and does not try to start a second one itself.

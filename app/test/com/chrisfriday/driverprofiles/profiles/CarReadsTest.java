@@ -141,6 +141,7 @@ public class CarReadsTest {
         // a getter written by hand into the Sealion's code has to be in the list (the Evo asks its own)
         Set<String> elsewhere = new HashSet<>(Arrays.asList(
                 "getCarAdapterService",   // how the app reaches the car's services, not a reading
+                "getService", "getConfiguration",   // Android's own, for the language in use
                 "getCarTipsSoundType",    // BYD's car-tips service, a debug probe of its own
                 "getAccountMessage"));    // bytes, which the probe records as a shape only
         Pattern literal = Pattern.compile("\"((?:get|has|is)[A-Z][A-Za-z0-9]*)\"");

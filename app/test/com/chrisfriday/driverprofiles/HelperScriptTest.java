@@ -100,6 +100,7 @@ public class HelperScriptTest {
         String g = HelperScript.grants("com.chrisfriday.driverprofiles");
         check(g.contains("allow_listener 'com.chrisfriday.driverprofiles/com.chrisfriday.driverprofiles.ReviveListener'"), "grants names the ReviveListener component");
         check(g.contains("appops set 'com.chrisfriday.driverprofiles' SYSTEM_ALERT_WINDOW allow"), "grants sets the overlay app-op");
+        check(g.contains("pm grant 'com.chrisfriday.driverprofiles' android.permission.CHANGE_CONFIGURATION"), "grants: CHANGE_CONFIGURATION for the language");
         check(g.contains("pm grant 'com.chrisfriday.driverprofiles' android.permission.WRITE_SECURE_SETTINGS"), "grants: WRITE_SECURE_SETTINGS for display mode and screensaver");
         check(g.contains("appops set 'com.chrisfriday.driverprofiles' WRITE_SETTINGS allow"), "grants sets the modify-system-settings app-op (screen brightness)");
         check(!g.contains("GET_USAGE_STATS"), "grants: nothing for the removed quick access tile");
