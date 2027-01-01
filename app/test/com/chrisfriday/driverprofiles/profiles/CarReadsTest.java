@@ -99,7 +99,10 @@ public class CarReadsTest {
         SeatHeatWire.state(noHeat, false);
         for (Setting s : Setting.values()) if (MovementWire.has(s)) {
             Gates.movementFitted(s, (svc, g, x) -> { backend.add(Car.name(svc, g, x)); return 0; });
-            for (MovementWire.Axis a : MovementWire.axes(s)) backend.add(Car.name(a.getterSvc, a.getter));
+            for (MovementWire.Axis a : MovementWire.axes(s)) {
+                backend.add(Car.name(a.getterSvc, a.getter));
+                if (a.fallback() != null) backend.add(Car.name(a.fallback().svc, a.fallback().getter));
+            }
         }
         for (Setting s : BydParts.settings()) {
             Car car = new Car() ;
@@ -207,6 +210,16 @@ public class CarReadsTest {
         check(entry(values.summary, "body.mirrors xLeft", "500.0", "outside 0 to 100") != null, "a position off the scale is on the short list");
         check(entry(values.summary, "sensor.getCurrentSpeed = no answer") != null, "a float with no answer is said so");
         check(lineWith(values.detail, "adas.aeb", "on") != null, "the Alerts are also shown as the app reads them");
+
+        // the seat's reach: the other reading stands in only on a car without the first
+        String reach = "body.getDriverSeatHorizontalPosition", stand = "setting.getSeatHorizationDriver", unused = "(not the signal used on this car)";
+        check(lineWith(values.detail, "horizontal", stand, unused) != null && lineWith(values.detail, "horizontal", reach, unused) == null, "a car with the seat's own reading: the other one is shown as not used");
+        Car lacks = new Car().answer("setting:getSeatHorizationDriver", 74);
+        lacks.missing.add("call " + reach);
+        CarReads.Report seat = CarReads.report(lacks, null, 208);
+        check(lineWith(seat.detail, "horizontal", reach, "no such call", unused) != null && lineWith(seat.detail, "horizontal", stand, "74") != null && lineWith(seat.detail, "horizontal", stand, unused) == null,
+                "a car without it: the other one is the one used");
+        check(lineWith(seat.summary, reach) == null, "...and the missing one is not on the short list");
 
         // ---- the vehicle file ----
         VehicleDef file = def("a-car", "208", "\"setting:getAutoPowerOnState\":1,\"selfstudy:getCpdSupportR\":1,\"dms:mode\":1,\"setting:resetSeatParamsDriver\":1,\"body:hasMessage(156)\":2");

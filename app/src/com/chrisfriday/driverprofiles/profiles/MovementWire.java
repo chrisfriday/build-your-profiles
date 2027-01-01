@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /**
  * The Sealion 7's moving Settings on the wire: for the driver's seat, the mirrors and the sunshade, each Axis (the car's call that sends a position, the
@@ -17,6 +18,13 @@ import java.util.Set;
  */
 public final class MovementWire {
     private MovementWire() {}
+
+    /** A getter that says where an Axis is. */
+    public static final class Reading {
+        public final String svc, getter;
+        public final boolean isFloat;
+        Reading(String svc, String getter, boolean isFloat) { this.svc = svc; this.getter = getter; this.isFloat = isFloat; }
+    }
 
     public static final class Axis {
         public final String field, svc, setter, getter, jog;
@@ -37,15 +45,30 @@ public final class MovementWire {
 
         /** The numbers the jog call takes to raise and to lower the reading; the seat's are 1 and 2. */
         public int raise = 1, lower = 2;
-        /** Fallback getter when the primary getter does not exist on this car's adapter. */
-        public String fallbackGetterSvc, fallbackGetter;
-        public boolean fallbackFloatGetter;
+        /** Read instead on a car that does not have {@link #getter}, or null. Not proven on a car: see {@link MovementWire#unchecked}. */
+        private Reading fallback;
 
-        Axis fallback(String svc, String getter, boolean floatGetter) {
-            this.fallbackGetterSvc = svc;
-            this.fallbackGetter = getter;
-            this.fallbackFloatGetter = floatGetter;
-            return this;
+        private Axis fallback(String svc, String getter, boolean isFloat) { fallback = new Reading(svc, getter, isFloat); return this; }
+
+        /** The other place to read this Axis, or null when it has none. */
+        public Reading fallback() { return fallback; }
+
+        /** Where this car reports the position: the fallback only when the car lacks the Axis's own getter and has the other. */
+        public Reading reading(BiPredicate<String, String> has) {
+            return usesFallback(has) ? fallback : new Reading(getterSvc, getter, floatGetter);
+        }
+
+        boolean usesFallback(BiPredicate<String, String> has) {
+            return fallback != null && !has.test(getterSvc, getter) && has.test(fallback.svc, fallback.getter);
+        }
+
+        /** The call that moves this Axis: the jog for one that is held, else the setter. */
+        public String moveCall() { return jog != null ? jog : setter; }
+
+        /** Whether this car has both the call that moves the Axis and a reading of where it is. */
+        public boolean present(BiPredicate<String, String> has) {
+            Reading r = reading(has);
+            return has.test(svc, moveCall()) && has.test(r.svc, r.getter);
         }
 
         /** What {@link Movement} needs to know of this Axis. */
@@ -72,8 +95,9 @@ public final class MovementWire {
     private static final Map<Setting, Entry> TABLE = new EnumMap<>(Setting.class);
     static {
         TABLE.put(Setting.SEAT_POSITION, new Entry(Arrays.asList(
-                // reach is read from "body" when present (on some Sealion 7 firmware setting.getSeatHorizationDriver stayed 0);
-                // on cars whose adapter lacks body.getDriverSeatHorizontalPosition, fall back to setting.getSeatHorizationDriver (int 0..100).
+                // reach is read from "body": on a real Sealion 7 setting.getSeatHorizationDriver stayed 0 while the seat moved (Car probe, 2026-12-04).
+                // Another Sealion 7 lacks the "body" getter, and there setting.getSeatHorizationDriver (int) read 39..74 (public issue #3).
+                // ASSUMED for that one: that it rises as the seat goes forward and keeps up with a move, so it is not offered before a check (unchecked()).
                 new Axis("horizontal", "setting", "turnSeatHorizationPercentDriver", "body", "getDriverSeatHorizontalPosition", true, "turnSeatHorizationDriver", Integer.MIN_VALUE)
                         .fallback("setting", "getSeatHorizationDriver", false),
                 axis("backrest", "setting", "turnSeatbackrestPercentDriver", "getSeatbackrestPostionDriver", true, "turnSeatbackrestDriver"),
@@ -126,6 +150,16 @@ public final class MovementWire {
         return Collections.unmodifiableSet(out);
     }
 
+    /**
+     * The fields this car reads from an Axis's fallback, named as a vehicle file's "validated" list names them. What was proven on the model's reference
+     * car was proven with the other reading, so these need the owner's own check.
+     */
+    public static Set<String> unchecked(BiPredicate<String, String> has) {
+        Set<String> out = new LinkedHashSet<>();
+        for (Map.Entry<Setting, Entry> e : TABLE.entrySet()) for (Axis a : e.getValue().axes) if (a.usesFallback(has)) out.add(e.getKey().key + "|" + a.field);
+        return out;
+    }
+
     public static boolean isFloat(String getter) { return floatGetters().contains(getter); }
 
     /** What the car probe samples for the moving Settings, as {service, getter}: every Axis getter, the probe-only floats (service "body") and each gate's getter. */
@@ -136,7 +170,7 @@ public final class MovementWire {
             for (Axis a : TABLE.get(s).axes) add(out, seen, a.getterSvc, a.getter);
         }
         for (String g : PROBE_ONLY_FLOATS) add(out, seen, "body", g);
-        add(out, seen, "setting", "getSeatHorizationDriver");   // the other reading of the seat's reach, kept to compare
+        for (Setting s : TABLE.keySet()) for (Axis a : TABLE.get(s).axes) if (a.fallback != null) add(out, seen, a.fallback.svc, a.fallback.getter);
         for (Setting s : TABLE.keySet()) for (String id : TABLE.get(s).gates) add(out, seen, id.substring(0, id.indexOf(':')), id.substring(id.indexOf(':') + 1));
         return out;
     }

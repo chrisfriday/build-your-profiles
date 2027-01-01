@@ -2,6 +2,11 @@
 
 Notable changes to the app, newest first. Version numbers follow `versionName` in `app/AndroidManifest.xml`.
 
+## 1.0.8
+
+- **Seat position works on more Sealion 7s.** Some of them do not have the reading the app uses to follow the seat forward and back, so the app hid the whole seat setting. It now uses the car's other reading there. Backrest and height work straight away. Forward and back has not been tried with that reading, so it stays hidden until **Check settings** has passed it on that car. That also goes for **Move the seat back when you park**. Cars where the seat already worked are not affected. Found and fixed by @schatk.
+- **The Car report shows both seat readings**, and says which one is not used on that car.
+
 ## 1.0.7
 
 - **Move the seat back when you park.** A new choice under **Settings > Parking**, off until you switch it on. Each time the car is put into Park, the driver's seat goes back and down, so a taller person can get in. Two sliders set how far, and **Try it now** shows it. It works for every driver, never moves the seat forward or up, and stops if the driver's door opens or the car leaves Park. It takes a few seconds, so wait for it before you open the door. Switching the car off does not stop it, opening the driver's door does. It also only moves when you are in Park. The car's own **Automatic Driver Seat** moves the same seat, so it is switched off and kept off while this is on, even if a profile has it on. Load a profile with a saved seat position to bring the seat back.

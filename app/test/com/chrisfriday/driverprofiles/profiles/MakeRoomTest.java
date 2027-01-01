@@ -30,6 +30,7 @@ public class MakeRoomTest {
         final List<String> log = new ArrayList<>();
         final List<ProfileLoader.Result> announced = new ArrayList<>();
         boolean checking, refuseEasy;
+        ValidationStore gate;   // not null: the app sees the seat as a release build does, only the parts this shows
         final ProfileLoader loader;
         final MakeRoom room;
         final Profile p = new Profile();
@@ -54,7 +55,7 @@ public class MakeRoomTest {
             }, x -> { }, true, Movement.Axis.held("horizontal", "h"), Movement.Axis.held("backrest", "b"), Movement.Axis.held("height", "v"));
             seat.speed = 1;
             CarBackend car = (CarBackend) java.lang.reflect.Proxy.newProxyInstance(CarBackend.class.getClassLoader(), new Class<?>[]{CarBackend.class}, (proxy, method, args) -> {
-                if (method.getName().equals("capability") && args[0] == Setting.SEAT_POSITION) return mv;
+                if (method.getName().equals("capability") && args[0] == Setting.SEAT_POSITION) return gate == null ? mv : new GatedCapability(mv, gate);
                 if (method.getName().equals("capability") && args[0] == Setting.EASY_ENTRY && refuseEasy) return refusing(fake.capability(Setting.EASY_ENTRY));
                 if (method.getName().equals("freshState")) return fake.state();
                 try { return method.invoke(fake, args); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
@@ -129,6 +130,22 @@ public class MakeRoomTest {
         check(MakeRoom.target(m("horizontal", 70, "height", 60), 100, 0).equals(m("horizontal", 0)), "0 leaves that part alone, 100 is all the way");
         check(MakeRoom.target(m("horizontal", 22, "height", 21), 80, 80).isEmpty(), "close enough: the motor is not woken");
         check(MakeRoom.target(m(), 80, 80).isEmpty(), "a car that gives no position: nothing to send");
+
+        // a car that reads the reach another way than the one it was proven on: forward and back waits for the owner's own check
+        java.util.Set<String> proven = new java.util.LinkedHashSet<>(java.util.Arrays.asList("body.seat|horizontal", "body.seat|backrest", "body.seat|height"));
+        proven.removeAll(MovementWire.unchecked((svc, call) -> !call.equals("getDriverSeatHorizontalPosition")));
+        Rig unproven = new Rig();
+        unproven.gate = new ValidationStore(null, "build 1");
+        unproven.gate.shipped(() -> proven);
+        unproven.on(80, 80);
+        unproven.drive(); unproven.park(); unproven.run(200);
+        check(unproven.near(70, 40, 20) && !unproven.seat.sent.toString().contains("press 0"), "reach not checked: parking lowers the seat and leaves forward and back alone: " + unproven.at());
+        unproven.p.settings.put(Setting.SEAT_POSITION.key, new Profile.Entry(true, m("horizontal", 30, "backrest", 50, "height", 60)));
+        unproven.loader.load(unproven.p, unproven.now); unproven.run(200);
+        check(unproven.near(70, 50, 60) && !unproven.seat.sent.toString().contains("press 0"), "...and so does a load, which still moves the backrest and the height: " + unproven.at());
+        unproven.gate.mark(Setting.SEAT_POSITION, "horizontal", ValidationStore.State.VALIDATED, "within", 3, "moved from the panel at the car", 1L);
+        unproven.loader.load(unproven.p, unproven.now); unproven.run(200);
+        check(unproven.near(30, 50, 60), "...until the check has passed, then a load moves it: " + unproven.at());
 
         // the rules that hold it back
         Rig door = new Rig();

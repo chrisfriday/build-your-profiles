@@ -158,6 +158,10 @@ public final class CarReads {
             "setting:getMainSaveOrRecoverState", "setting:getMainSaveOrRecoveFailCode", "setting:getMain2SaveOrRecoverState",
             "setting:getMain2SaveOrRecoveFailCode", "setting:getMemorySetOperationFlag", "setting:getIviProfileSettingsR"};
 
+    private static Value position(Setting s, String field, String svc, String getter) {
+        return new Value(s.key, field, new Read(svc, getter), n -> Movement.onScale(n.floatValue()) ? "" : null, NOT_UNDERSTOOD + " (outside 0 to 100, the app will not move it)");
+    }
+
     private static List<Value> values() {
         List<Value> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -183,9 +187,15 @@ public final class CarReads {
         for (boolean driver : new boolean[]{true, false})
             out.add(new Value(seats, driver ? "driverVent" : "passengerVent", new Read("setting", SeatFans.ventGetter(driver)), level, NOT_UNDERSTOOD));
         for (Read r : AmbientWire.valueReads()) out.add(plain(Setting.AMBIENT.key, "", r));
-        for (Setting s : Setting.values()) for (MovementWire.Axis a : MovementWire.axes(s))
-            out.add(new Value(s.key, a.field, new Read(a.getterSvc, a.getter), n -> Movement.onScale(n.floatValue()) ? "" : null, NOT_UNDERSTOOD + " (outside 0 to 100, the app will not move it)"));
-        out.add(plain(Setting.SEAT_POSITION.key, "", Read.of("setting:getSeatHorizationDriver")));   // the other reading of the seat's reach, kept to compare
+        for (Setting s : Setting.values()) for (MovementWire.Axis a : MovementWire.axes(s)) {
+            Value own = position(s, a.field, a.getterSvc, a.getter);
+            out.add(own);
+            if (a.fallback() == null) continue;
+            Value other = position(s, a.field, a.fallback().svc, a.fallback().getter);   // shown on every car, to compare the two
+            own.used = car -> !a.usesFallback(car::has);
+            other.used = car -> a.usesFallback(car::has);
+            out.add(other);
+        }
         for (String id : STATE) out.add(plain(CAR_STATE, "", Read.of(id)));
         return out;
     }
@@ -368,7 +378,7 @@ public final class CarReads {
             asked++;
             String meaning = a.value == null ? "" : v.meaning.apply(a.value);
             boolean used = v.used.test(car);
-            if (!used) meaning = "(not the signal this car's Settings reads)";
+            if (!used) meaning = "(not the signal used on this car)";
             boolean problem = used && (a.value == null || meaning == null);
             if (meaning == null) meaning = v.notUnderstood;
             else if (used && !meaning.isEmpty()) meaning = "-> " + meaning;

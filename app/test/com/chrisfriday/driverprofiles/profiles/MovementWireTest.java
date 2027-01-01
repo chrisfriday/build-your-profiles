@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 public class MovementWireTest {
     static int fails = 0;
@@ -19,6 +20,14 @@ public class MovementWireTest {
             for (int i = 0; i < kv.length; i += 2) if (kv[i].equals(getter)) return (Integer) kv[i + 1];
             return Gates.NO_ANSWER;
         };
+    }
+
+    /** A car whose jar has these calls, "service.method", and no others. */
+    static BiPredicate<String, String> car(String... calls) { return (svc, method) -> Arrays.asList(calls).contains(svc + "." + method); }
+
+    static String reads(MovementWire.Axis x, String... calls) {
+        MovementWire.Reading r = x.reading(car(calls));
+        return r.svc + "." + r.getter + (r.isFloat ? " float" : " int");
     }
 
     public static void main(String[] args) throws Exception {
@@ -53,9 +62,17 @@ public class MovementWireTest {
         check(ruled, "every Axis gives Movement its rule");
         check(MovementWire.axes(Setting.SEAT_POSITION).size() == 3 && MovementWire.axes(Setting.MIRROR_POSITION).size() == 4 && MovementWire.axes(Setting.SUNSHADE).size() == 1,
                 "three seat Axes, four mirror Axes, one sunshade Axis");
-        MovementWire.Axis seatH = MovementWire.axes(Setting.SEAT_POSITION).get(0);
-        check("setting".equals(seatH.fallbackGetterSvc) && "getSeatHorizationDriver".equals(seatH.fallbackGetter) && !seatH.fallbackFloatGetter,
-                "seat horizontal axis falls back to setting.getSeatHorizationDriver (int)");
+
+        // the seat's reach on a car that lacks the "body" reading (public issue #3)
+        MovementWire.Axis reach = MovementWire.axes(Setting.SEAT_POSITION).get(0);
+        String body = "body.getDriverSeatHorizontalPosition", other = "setting.getSeatHorizationDriver", hold = "setting.turnSeatHorizationDriver";
+        check(reads(reach, body, other).equals(body + " float") && reads(reach, body).equals(body + " float"), "reach: the body reading whenever the car has it");
+        check(reads(reach, other).equals(other + " int"), "reach: the other reading, an int, on a car without the body one");
+        check(reads(reach).equals(body + " float"), "reach: with neither, the body reading is the one named");
+        check(reach.present(car(body, hold)) && reach.present(car(other, hold)), "reach: either reading and the jog are enough, the percent setter is not asked for");
+        check(!reach.present(car(hold)) && !reach.present(car(body, other)), "reach: no reading, or no jog, is not there");
+        check(MovementWire.unchecked(car(body, other)).isEmpty() && MovementWire.unchecked(car(body)).isEmpty() && MovementWire.unchecked(car()).isEmpty(), "unchecked: nothing on a car with the body reading, or with neither");
+        check(MovementWire.unchecked(car(other)).equals(new HashSet<>(Arrays.asList("body.seat|horizontal"))), "unchecked: only the reach, on a car that reads it the other way");
         boolean jogs = true;
         for (MovementWire.Axis x : MovementWire.axes(Setting.SEAT_POSITION)) jogs &= x.jog != null;
         int code = 1;   // as pressed on the car: lower then raise, left x, left y, right x, right y
@@ -122,6 +139,7 @@ public class MovementWireTest {
         VehicleDef v = VehicleDef.parse(json);
         List<String> seat = new ArrayList<>();
         for (MovementWire.Axis x : MovementWire.axes(Setting.SEAT_POSITION)) seat.add(x.field);
+        check(v.validated.containsAll(MovementWire.unchecked(car(other))), "what unchecked() names is spelled as the vehicle file's validated list spells it");
         check(v.seatAxes.equals(seat), "the Sealion vehicle file lists the seat Axes the table has: " + v.seatAxes);
         check(v.mirrors && v.sunshade, "the Sealion vehicle file has the mirrors and the sunshade");
         check(json.contains("\"sunshadeStop\": 254"), "the vehicle file's sunshade stop is the table's 254");

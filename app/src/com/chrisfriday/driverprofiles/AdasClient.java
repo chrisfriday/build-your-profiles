@@ -149,7 +149,10 @@ final class AdasClient implements com.chrisfriday.driverprofiles.profiles.CarRea
     }
 
     /** True when this car's jar has the call at all (whether or not the service is attached yet). */
-    @Override public boolean has(String svc, String method) {
+    @Override public boolean has(String svc, String method) { return inJar(svc, method); }
+
+    /** {@link #has} without a connection: it is a question about the car's jar. */
+    static boolean inJar(String svc, String method) {
         Codes c = Codes.get();
         return "car".equals(c.source) && c.iface(svc).containsKey(method);
     }

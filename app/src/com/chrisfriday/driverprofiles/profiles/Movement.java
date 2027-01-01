@@ -50,6 +50,8 @@ public final class Movement implements CarBackend.Capability {
         boolean mayRecall();
         /** Where an axis is, in the car's own 0..100; NaN when the car did not answer. */
         float position(int axis);
+        /** What this car calls that reading, for messages; null: the axis's own name for it. */
+        default String readingName(int axis) { return null; }
         /** Send an axis to a value (0..100, or the axis's stop value). @throws CarBackend.CarException if the car did not answer */
         void command(int axis, int value) throws CarBackend.CarException;
         /** Press the car's own button for an axis: 1 raises its reading, 2 lowers it. {@link #jog} lets go. */
@@ -136,10 +138,12 @@ public final class Movement implements CarBackend.Capability {
     /** Where an axis is, 0..100. Anything else means the car doesn't count the way this code assumes: refuse rather than guess. */
     private float position(int i) throws CarBackend.CarException {
         float f = car.position(i);
-        if (f != f) throw new CarBackend.CarException("the car didn't answer " + axes[i].getter);
-        if (!onScale(f)) throw new CarBackend.CarException(axes[i].getter + " answered " + f + ", outside the 0 to 100 this app expects; nothing was moved");
+        if (f != f) throw new CarBackend.CarException("the car didn't answer " + readingName(i));
+        if (!onScale(f)) throw new CarBackend.CarException(readingName(i) + " answered " + f + ", outside the 0 to 100 this app expects; nothing was moved");
         return f;
     }
+
+    private String readingName(int i) { String n = car.readingName(i); return n == null ? axes[i].getter : n; }
 
     @Override public Map<String, Object> read() throws CarBackend.CarException {
         if (!car.connected()) throw new CarBackend.CarException("the car isn't connected yet");
@@ -260,7 +264,7 @@ public final class Movement implements CarBackend.Capability {
                 scheduler.after(SETTLE_MS, new Runnable() { @Override public void run() { startHold(h); } });
                 return;
             }
-            if ((p - h.best) * up < -1) throw new CarBackend.CarException(axes[i].getter + " went the wrong way");
+            if ((p - h.best) * up < -1) throw new CarBackend.CarException(readingName(i) + " went the wrong way");
             if ((p - h.best) * up >= 0.5f) { h.best = p; h.progressed = now; }
             if (now - h.progressed >= STALL_MS || now > h.until) { letGo(h); short_(h, p); return; }
             if (now - h.pressed >= REPEAT_MS) { if (!press(h)) return; h.pressed = now; }

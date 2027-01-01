@@ -317,12 +317,21 @@ final class Cars {
         return () -> {
             com.chrisfriday.driverprofiles.profiles.VehicleDef d = VehicleDefs.current(app);
             if (d == null) return java.util.Collections.<String>emptySet();
-            if (!d.validated.isEmpty()) return d.validated;
+            if (!d.validated.isEmpty()) return provenHere(d.validated);
             // a model the app does not know: only what its owner chose to use from the reference car, after the warning
             com.chrisfriday.driverprofiles.profiles.VehicleDef ref = d.id.equals(com.chrisfriday.driverprofiles.profiles.VehicleDef.UNKNOWN) && settings(app).useReferenceSettings()
                     ? VehicleDefs.byId(app, VehicleDefs.REFERENCE) : null;
-            return ref == null ? java.util.Collections.<String>emptySet() : ref.validated;
+            return ref == null ? java.util.Collections.<String>emptySet() : provenHere(ref.validated);
         };
+    }
+
+    /** The list less what this car reads another way than the car it was proven on: that waits for the owner's own check. */
+    private static java.util.Set<String> provenHere(java.util.Set<String> validated) {
+        java.util.Set<String> other = com.chrisfriday.driverprofiles.profiles.MovementWire.unchecked(AdasClient::inJar);
+        if (other.isEmpty()) return validated;
+        java.util.Set<String> out = new java.util.LinkedHashSet<>(validated);
+        out.removeAll(other);
+        return out;
     }
 
     /** What names the car's software: the head unit's build and the version of the adapter the app talks to. Either changes with a car update. */

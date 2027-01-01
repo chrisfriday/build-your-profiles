@@ -563,7 +563,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
         if (!freshState().movementAllowed()) return "not moved: park, with the driver's door shut";
         for (MovementWire.Axis x : MovementWire.axes(Setting.SEAT_POSITION)) {
             if (!x.field.equals(field)) continue;
-            StringBuilder out = new StringBuilder(field + " " + direction + " for " + ms + " ms: before " + a.rawFloat(x.getterSvc, x.getter));
+            StringBuilder out = new StringBuilder(field + " " + direction + " for " + ms + " ms: before " + where(a, x));
             try {
                 a.raw(x.svc, x.jog, direction);
                 android.os.SystemClock.sleep(Math.max(50, Math.min(500, ms)));
@@ -572,7 +572,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             }
             for (int i = 1; i <= 8; i++) {
                 android.os.SystemClock.sleep(500);
-                out.append(", ").append(i * 500).append(" ms ").append(a.rawFloat(x.getterSvc, x.getter));
+                out.append(", ").append(i * 500).append(" ms ").append(where(a, x));
             }
             return out.toString();
         }
@@ -633,6 +633,14 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
         return movements.get(s);
     }
 
+    /** Where an Axis is now, from the reading this car has for it; NaN when it did not answer. */
+    private static float where(AdasClient a, MovementWire.Axis x) {
+        MovementWire.Reading r = x.reading(a::has);
+        if (r.isFloat) return a.rawFloat(r.svc, r.getter);
+        int v = a.raw(r.svc, r.getter);
+        return v == Integer.MIN_VALUE ? Float.NaN : v;
+    }
+
     private Movement move(Setting s) {
         List<MovementWire.Axis> axes = MovementWire.axes(s);
         Movement.Axis[] rules = new Movement.Axis[axes.size()];
@@ -667,12 +675,7 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             AdasClient a = client();
             if (a == null) return null;
             boolean ok = Gates.movementFitted(setting, a::raw);
-            for (MovementWire.Axis x : axes) {
-                String writeCall = x.jog != null ? x.jog : x.setter;
-                boolean hasGetter = a.has(x.getterSvc, x.getter)
-                        || (x.fallbackGetter != null && a.has(x.fallbackGetterSvc, x.fallbackGetter));
-                ok = ok && a.has(x.svc, writeCall) && hasGetter;
-            }
+            for (MovementWire.Axis x : axes) ok = ok && x.present(a::has);
             return ok;
         }
 
@@ -685,19 +688,10 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
         @Override public float position(int i) {
             AdasClient a = link.car;
             if (a == null) return Float.NaN;
-            MovementWire.Axis x = axes.get(i);
-            if (a.has(x.getterSvc, x.getter)) {
-                if (x.floatGetter) return a.rawFloat(x.getterSvc, x.getter);
-                int v = a.raw(x.getterSvc, x.getter);
-                return v == Integer.MIN_VALUE ? Float.NaN : v;
-            }
-            if (x.fallbackGetter != null && a.has(x.fallbackGetterSvc, x.fallbackGetter)) {
-                if (x.fallbackFloatGetter) return a.rawFloat(x.fallbackGetterSvc, x.fallbackGetter);
-                int v = a.raw(x.fallbackGetterSvc, x.fallbackGetter);
-                return v == Integer.MIN_VALUE ? Float.NaN : v;
-            }
-            return Float.NaN;
+            return where(a, axes.get(i));
         }
+
+        @Override public String readingName(int i) { return axes.get(i).reading(AdasClient::inJar).getter; }
 
         @Override public void command(int i, int value) throws CarException {
             AdasClient a = link.car;
