@@ -53,6 +53,9 @@ public class MovementWireTest {
         check(ruled, "every Axis gives Movement its rule");
         check(MovementWire.axes(Setting.SEAT_POSITION).size() == 3 && MovementWire.axes(Setting.MIRROR_POSITION).size() == 4 && MovementWire.axes(Setting.SUNSHADE).size() == 1,
                 "three seat Axes, four mirror Axes, one sunshade Axis");
+        MovementWire.Axis seatH = MovementWire.axes(Setting.SEAT_POSITION).get(0);
+        check("setting".equals(seatH.fallbackGetterSvc) && "getSeatHorizationDriver".equals(seatH.fallbackGetter) && !seatH.fallbackFloatGetter,
+                "seat horizontal axis falls back to setting.getSeatHorizationDriver (int)");
         boolean jogs = true;
         for (MovementWire.Axis x : MovementWire.axes(Setting.SEAT_POSITION)) jogs &= x.jog != null;
         int code = 1;   // as pressed on the car: lower then raise, left x, left y, right x, right y

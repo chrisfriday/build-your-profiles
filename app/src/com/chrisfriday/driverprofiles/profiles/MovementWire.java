@@ -37,6 +37,16 @@ public final class MovementWire {
 
         /** The numbers the jog call takes to raise and to lower the reading; the seat's are 1 and 2. */
         public int raise = 1, lower = 2;
+        /** Fallback getter when the primary getter does not exist on this car's adapter. */
+        public String fallbackGetterSvc, fallbackGetter;
+        public boolean fallbackFloatGetter;
+
+        Axis fallback(String svc, String getter, boolean floatGetter) {
+            this.fallbackGetterSvc = svc;
+            this.fallbackGetter = getter;
+            this.fallbackFloatGetter = floatGetter;
+            return this;
+        }
 
         /** What {@link Movement} needs to know of this Axis. */
         public Movement.Axis rule() { return jog != null ? Movement.Axis.held(field, getter) : new Movement.Axis(field, getter, false, stopValue); }
@@ -62,9 +72,10 @@ public final class MovementWire {
     private static final Map<Setting, Entry> TABLE = new EnumMap<>(Setting.class);
     static {
         TABLE.put(Setting.SEAT_POSITION, new Entry(Arrays.asList(
-                // reach is read from "body": on a real Sealion 7 setting.getSeatHorizationDriver stayed 0 while the seat moved (Car probe, 2026-12-04).
-                // That the percent setter counts the same way as that reading is ASSUMED: the check panel's short first step shows it.
-                new Axis("horizontal", "setting", "turnSeatHorizationPercentDriver", "body", "getDriverSeatHorizontalPosition", true, "turnSeatHorizationDriver", Integer.MIN_VALUE),
+                // reach is read from "body" when present (on some Sealion 7 firmware setting.getSeatHorizationDriver stayed 0);
+                // on cars whose adapter lacks body.getDriverSeatHorizontalPosition, fall back to setting.getSeatHorizationDriver (int 0..100).
+                new Axis("horizontal", "setting", "turnSeatHorizationPercentDriver", "body", "getDriverSeatHorizontalPosition", true, "turnSeatHorizationDriver", Integer.MIN_VALUE)
+                        .fallback("setting", "getSeatHorizationDriver", false),
                 axis("backrest", "setting", "turnSeatbackrestPercentDriver", "getSeatbackrestPostionDriver", true, "turnSeatbackrestDriver"),
                 axis("height", "setting", "turnSeatHeightPercentDriver", "getSeatTurnHeightDriver", true, "turnSeatHeightDriver")),
                 "setting", "resetSeatParamsDriver", true,
