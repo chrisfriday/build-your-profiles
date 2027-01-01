@@ -667,7 +667,12 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             AdasClient a = client();
             if (a == null) return null;
             boolean ok = Gates.movementFitted(setting, a::raw);
-            for (MovementWire.Axis x : axes) ok = ok && a.has(x.svc, x.setter) && a.has(x.getterSvc, x.getter);
+            for (MovementWire.Axis x : axes) {
+                String writeCall = x.jog != null ? x.jog : x.setter;
+                boolean hasGetter = a.has(x.getterSvc, x.getter)
+                        || (x.fallbackGetter != null && a.has(x.fallbackGetterSvc, x.fallbackGetter));
+                ok = ok && a.has(x.svc, writeCall) && hasGetter;
+            }
             return ok;
         }
 
@@ -681,9 +686,17 @@ final class BydCarBackend implements CarBackend, RawCapabilities {
             AdasClient a = link.car;
             if (a == null) return Float.NaN;
             MovementWire.Axis x = axes.get(i);
-            if (x.floatGetter) return a.rawFloat(x.getterSvc, x.getter);
-            int v = a.raw(x.getterSvc, x.getter);
-            return v == Integer.MIN_VALUE ? Float.NaN : v;
+            if (a.has(x.getterSvc, x.getter)) {
+                if (x.floatGetter) return a.rawFloat(x.getterSvc, x.getter);
+                int v = a.raw(x.getterSvc, x.getter);
+                return v == Integer.MIN_VALUE ? Float.NaN : v;
+            }
+            if (x.fallbackGetter != null && a.has(x.fallbackGetterSvc, x.fallbackGetter)) {
+                if (x.fallbackFloatGetter) return a.rawFloat(x.fallbackGetterSvc, x.fallbackGetter);
+                int v = a.raw(x.fallbackGetterSvc, x.fallbackGetter);
+                return v == Integer.MIN_VALUE ? Float.NaN : v;
+            }
+            return Float.NaN;
         }
 
         @Override public void command(int i, int value) throws CarException {
